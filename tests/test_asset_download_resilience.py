@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from unittest.mock import AsyncMock, MagicMock
 
 import httpx
@@ -308,3 +309,53 @@ def test_fingerprint_completes_when_asset_download_fails() -> None:
     assert "Fingerprint analysis failed" not in result.stdout
     assert "Download Summary" in result.stdout
     assert "Technology Detection" in result.stdout
+
+
+@pytest.mark.asyncio
+async def test_pending_assets_download_priority_order() -> None:
+    """CSS/manifest/JSON must be attempted before JavaScript/other categories."""
+    builder = AssetInventoryBuilder()
+    builder.add_reference(_reference("https://example.com/app.js"))
+    builder.add_reference(_reference("https://example.com/styles.css", category=AssetCategory.CSS))
+    builder.add_reference(
+        _reference("https://example.com/site.webmanifest", category=AssetCategory.MANIFEST),
+    )
+    builder.add_reference(_reference("https://example.com/data.json", category=AssetCategory.JSON))
+    builder.add_reference(_reference("https://example.com/notes.txt", category=AssetCategory.TEXT))
+
+    async def fake_get(url: str, **kwargs: object) -> httpx.Response:
+        return _mock_response(url.rsplit("/", 1)[-1])
+
+    client = MagicMock(spec=AsyncHttpClient)
+    client.get = AsyncMock(side_effect=fake_get)
+    collector = AssetCollector(client=client, config=AssetCollectorConfig(max_concurrency=1))
+
+    await collector.enrich_inventory(builder)
+
+    called_urls = [
+        call.args[0] if call.args else call.kwargs["url"] for call in client.get.await_args_list
+    ]
+    first_group = {u.rsplit("/", 1)[-1] for u in called_urls[:3]}
+    assert first_group == {"styles.css", "site.webmanifest", "data.json"}
+    assert called_urls[3].rsplit("/", 1)[-1] == "app.js"
+    assert called_urls[4].rsplit("/", 1)[-1] == "notes.txt"
+
+
+@pytest.mark.asyncio
+@respx.mock
+async def test_oversize_content_length_asset_is_skipped_without_body_read() -> None:
+    """Assets declaring oversized Content-Length are SKIPPED without downloading."""
+    builder = _builder_with_assets("https://example.com/big.js")
+    route = respx.get("https://example.com/big.js").mock(
+        return_value=httpx.Response(200, headers={"Content-Length": str(64 * 1024 * 1024)}),
+    )
+
+    async with AsyncHttpClient(HttpClientConfig(max_retries=1)) as client:
+        collector = AssetCollector(client=client)
+        await collector.enrich_inventory(builder)
+
+    inventory = builder.build(target_url="https://example.com/")
+    asset = inventory.assets[0]
+    assert asset.download_status == AssetDownloadStatus.SKIPPED
+    assert "size limit" in (asset.error_message or "").lower()
+    assert route.call_count == 1

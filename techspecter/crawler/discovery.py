@@ -50,6 +50,23 @@ def _rebuild_discovery_result_models() -> None:
 _rebuild_discovery_result_models()
 
 
+def build_default_asset_pipeline(settings: Settings) -> AssetDiscoveryPipeline:
+    """Build an asset discovery pipeline configured from application settings.
+
+    Returns:
+        An ``AssetDiscoveryPipeline`` honoring downloader concurrency and
+        response-size limits from *settings*.
+    """
+    from techspecter.asset_discovery.pipeline import AssetDiscoveryPipeline, AssetDiscoveryPipelineConfig
+
+    return AssetDiscoveryPipeline(
+        config=AssetDiscoveryPipelineConfig(
+            max_concurrency=settings.max_concurrency,
+            max_file_size=settings.max_response_size,
+        ),
+    )
+
+
 @dataclass(slots=True)
 class DiscoveryPipelineConfig:
     """Configuration for the JavaScript discovery pipeline.
@@ -128,6 +145,7 @@ class DiscoveryPipeline:
                 timeout=self._settings.request_timeout,
                 user_agent=self._settings.user_agent,
                 max_retries=self._settings.max_retries,
+                max_connections=self._settings.max_concurrency,
             )
         )
 
@@ -187,7 +205,7 @@ class DiscoveryPipeline:
                 from techspecter.asset_discovery.pipeline import AssetDiscoveryPipeline
                 from techspecter.javascript.index.javascript_index import JavaScriptIndex
 
-                asset_pipeline = self._asset_pipeline or AssetDiscoveryPipeline()
+                asset_pipeline = self._asset_pipeline or build_default_asset_pipeline(self._settings)
                 pre_downloaded: frozenset[str] = frozenset()
                 if isinstance(pipeline_result.index, JavaScriptIndex):
                     from techspecter.asset_discovery.inventory import inventory_key

@@ -24,6 +24,7 @@ class Settings:
         request_timeout: Default HTTP request timeout in seconds.
         max_retries: Maximum number of HTTP retry attempts.
         max_concurrency: Maximum concurrent download operations.
+        max_response_size: Maximum download body size in bytes.
         log_level: Logging level name (e.g. ``INFO``, ``DEBUG``).
     """
 
@@ -34,6 +35,7 @@ class Settings:
     request_timeout: float = 30.0
     max_retries: int = 3
     max_concurrency: int = 10
+    max_response_size: int = 10_485_760
     log_level: str = "INFO"
 
 
@@ -54,5 +56,6 @@ def get_settings() -> Settings:
         request_timeout=config.downloader.request_timeout,
         max_retries=config.downloader.max_retries,
         max_concurrency=config.downloader.max_concurrency,
+        max_response_size=config.downloader.max_response_size,
         log_level=config.logging.level,
     )

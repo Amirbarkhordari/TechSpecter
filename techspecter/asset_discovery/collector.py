@@ -68,6 +68,19 @@ _SKIP_DOWNLOAD_EXTENSIONS = frozenset(
     },
 )
 
+# Download CSS/manifest/JSON before other text assets: recursive reference
+# expansion parses those bodies, so fetching them first starts earlier rounds.
+_CATEGORY_PRIORITY: dict[AssetCategory, int] = {
+    AssetCategory.CSS: 0,
+    AssetCategory.MANIFEST: 0,
+    AssetCategory.JSON: 0,
+    AssetCategory.JAVASCRIPT: 1,
+    AssetCategory.WORKER: 1,
+    AssetCategory.SERVICE_WORKER: 1,
+    AssetCategory.MAP: 1,
+}
+_DEFAULT_CATEGORY_PRIORITY = 2
+
 
 @dataclass(slots=True)
 class AssetCollectorConfig:
@@ -98,7 +111,7 @@ class AssetCollector:
             return
 
         skip = skip_urls or frozenset()
-        pending: list[str] = []
+        pending: list[tuple[str, AssetCategory]] = []
         skipped = 0
         for key, record in builder.records.items():
             if record.download_success and record.sha256:
@@ -137,7 +150,7 @@ class AssetCollector:
                 )
                 skipped += 1
                 continue
-            pending.append(record.url)
+            pending.append((record.url, record.category))
 
         if skipped:
             logger.info("Skipped %d non-text assets (image/font/media/wasm)", skipped)
@@ -145,6 +158,11 @@ class AssetCollector:
         if not pending:
             logger.info("No pending assets to download")
             return
+
+        ordered_urls = [
+            url
+            for url, _ in sorted(pending, key=lambda pair: _CATEGORY_PRIORITY.get(pair[1], _DEFAULT_CATEGORY_PRIORITY))
+        ]
 
         logger.info("Downloading %d discovered assets", len(pending))
         semaphore = asyncio.Semaphore(max(1, self.config.max_concurrency))
@@ -154,7 +172,7 @@ class AssetCollector:
                 await self._download_asset(builder, url)
 
         results = await asyncio.gather(
-            *(download_one(url) for url in pending), return_exceptions=True
+            *(download_one(url) for url in ordered_urls), return_exceptions=True
         )
         for item in results:
             if isinstance(item, BaseException) and not is_recoverable_download_error(item):
@@ -166,7 +184,7 @@ class AssetCollector:
         """Download a single asset with graceful error handling."""
         started = time.perf_counter()
         try:
-            response = await self.client.get(url)
+            response = await self.client.get(url, max_bytes=self.config.max_file_size)
             elapsed_ms = (time.perf_counter() - started) * 1000
             content = response.content
             if len(content) > self.config.max_file_size:
@@ -288,8 +306,3 @@ def _should_skip_asset_download(record: AssetRecord) -> bool:
     name = (record.filename or "").lower()
     url = (record.url or "").lower().split("?", 1)[0]
     return any(name.endswith(ext) or url.endswith(ext) for ext in _SKIP_DOWNLOAD_EXTENSIONS)
-    if response is not None:
-        status_code = getattr(response, "status_code", None)
-        if isinstance(status_code, int):
-            return status_code
-    return None
