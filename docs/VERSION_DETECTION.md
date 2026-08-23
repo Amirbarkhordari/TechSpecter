@@ -252,8 +252,13 @@ Version provenance appears in:
 - Generic semver literals without technology context are not used (avoids false positives).
 - Technologies without a dedicated extractor still rely on legacy `VersionExtractor` / JSON patterns.
 - Highly obfuscated bundles may hide runtime constants.
-- Primary/alternate version ranking and full cross-asset conflict resolution are **not** complete (Phase 6 Step 2).
 - This foundation does not claim universal version attribution.
+
+## Supported Version Extractors
+
+Dedicated extractors cover **64 technologies**: react, reactdom, nextjs, angular, angularjs, vue, nuxt, jquery, bootstrap, tailwindcss, material-ui, leaflet, webpack, vite, turbopack, lodash, axios, d3, moment, chartjs, dayjs, threejs, rxjs, svelte, solidjs, preact, ember, backbone, underscore, alpine, lit, qwik, remix, astro, gatsby, rollup, parcel, esbuild, swc, ant-design, chakra-ui, semantic-ui, bulma, foundation, uikit, highcharts, echarts, apexcharts, mapbox-gl, openlayers, monaco, prism, highlightjs, codemirror, tinymce, quill, ckeditor, stimulus, snowpack, corejs, zonejs, pixijs, inferno, wordpress.
+
+Technologies outside this list fall back to legacy JSON `version_patterns`. See [VERSION_EXTRACTOR_GUIDE.md](VERSION_EXTRACTOR_GUIDE.md) to add a new extractor.
 
 ## Developer API
 

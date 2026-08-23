@@ -58,3 +58,15 @@ async def test_discovery_pipeline_rejects_invalid_url() -> None:
     pipeline = DiscoveryPipeline()
     with pytest.raises(ValidationError):
         await pipeline.run("not a valid url :::")
+
+
+def test_asset_pipeline_receives_downloader_config() -> None:
+    """Verify the default asset pipeline inherits downloader settings."""
+    from techspecter.config import Settings
+    from techspecter.crawler.discovery import build_default_asset_pipeline
+
+    settings = Settings(max_concurrency=17, max_response_size=12345)
+    pipeline = build_default_asset_pipeline(settings)
+
+    assert pipeline.config.max_concurrency == 17
+    assert pipeline.config.max_file_size == 12345
