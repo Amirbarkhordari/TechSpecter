@@ -50,6 +50,7 @@ _HARD_REJECT = frozenset(
         NegativeEvidence.METADATA_AS_VALUE,
         NegativeEvidence.MISSING_SOURCE_VALUE,
         NegativeEvidence.CREDENTIAL_NAME_AS_VALUE,
+        NegativeEvidence.UNRESOLVED_REFERENCE,
     },
 )
 

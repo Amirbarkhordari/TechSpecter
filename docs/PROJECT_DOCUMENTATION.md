@@ -9,7 +9,7 @@
 | Document purpose | Canonical engineering reference for architecture, engines, history, testing, CLI, and operational behavior |
 | Last updated | 2026-11-30 |
 | Documentation version | 1.2.0 |
-| Current project status | **v1.0.0-rc1** (release candidate); SI-R2 config FP hardening on `feature/sensitive-intelligence-si-r2` (verify with `git rev-parse HEAD`) |
+| Current project status | **v1.0.0-rc1** (release candidate); SI-R3 context intelligence on `feature/sensitive-intelligence-si-r3` (verify with `git rev-parse HEAD`) |
 | Source of truth | This document is the living engineering source of truth. Topic docs under `docs/` remain useful deep-dives. `README.md` remains the public-facing introduction. Implementation in `techspecter/` always supersedes outdated prose. Deep subsystem audits live under `docs/audits/` and are referenced below — they do not replace this document. |
 
 ---
@@ -963,7 +963,9 @@ Use the 2026-11-29 audit set under `docs/audits/` as the verified implementation
 
 **SI-R1 (Reporting Integrity and Dual-Path Clarity) is implemented** (commit `94b2086` on `feature/sensitive-intelligence-si-r1`): export explanation/provenance fields, secret evidence sanitization, explicit `detection_path` / `validation_status`, artifact findings labeled `unvalidated`, and guarded legacy `FindingTracker.add_match`.
 
-**SI-R2 (False-Positive Hardening for Config Heuristics) is implemented** on `feature/sensitive-intelligence-si-r2`: reusable IP/hostname classification (`classification/`), multi-signal confirmation for `internal-ip` / `internal-hostname` / `staging-endpoint` / `db-host-field`, CDN/public/loopback/link-local demotion to `candidate_only` without sufficient context, and regression corpus in `tests/test_sensitive_infrastructure_classification.py`. See `docs/SENSITIVE_INTELLIGENCE.md` and `docs/audits/SENSITIVE_INTELLIGENCE_ROADMAP.md`. Later roadmap phases remain proposed only.
+**SI-R2 (False-Positive Hardening for Config Heuristics) is implemented** (commit `076f25a` on `feature/sensitive-intelligence-si-r2`): reusable IP/hostname classification, multi-signal confirmation for infrastructure config rules, CDN/public demotion.
+
+**SI-R3 (Context Intelligence Beyond ±30 Character Snippets) is implemented** on `feature/sensitive-intelligence-si-r3`: bounded expandable evidence windows (`context_window.py`), balanced JS/JSON object extraction (`structural.py`), improved `javascript_intel` for nested/minified/`__NEXT_DATA__`, structural evidence enums, and corpus in `tests/test_sensitive_context_intelligence.py` (incl. M1/M2/M9). Context extraction does **not** equal confirmation. See `docs/SENSITIVE_INTELLIGENCE.md` and `docs/audits/SENSITIVE_INTELLIGENCE_ROADMAP.md`. Later roadmap phases remain proposed only.
 
 ---
 

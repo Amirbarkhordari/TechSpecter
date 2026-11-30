@@ -56,6 +56,22 @@ _CONFIG_OBJECT = re.compile(
     r"""\b(?:config|settings|credentials|auth|runtimeConfig)\b""",
     re.I,
 )
+# Nested object property assignment (colon form), distinct from textual proximity.
+_NESTED_PROPERTY = re.compile(
+    r"""(?:password|passwd|pwd|username|user_name|token|secret|api[_-]?key|"""
+    r"""client[_-]?secret|client[_-]?id|access[_-]?key)\s*:\s*['\"][^'\"]+['\"]""",
+    re.I,
+)
+_DESTRUCTURE_MARKER = re.compile(
+    r"""destructure\{[^}]+\}=[A-Za-z_$][\w.$]*|"""
+    r"""(?:const|let|var)\s*\{\s*[A-Za-z0-9_$,\s]+\s*\}\s*=\s*[A-Za-z_$][\w.$]*""",
+    re.I,
+)
+_UNRESOLVED_RHS = re.compile(
+    r"""(?:password|secret|token|api[_-]?key|client[_-]?secret)\s*[:=]\s*"""
+    r"""(?:process\.env\.[A-Z0-9_]+|[A-Za-z_$][\w.$]*)\b""",
+    re.I,
+)
 
 
 class ContextAnalyzer:
@@ -65,9 +81,7 @@ class ContextAnalyzer:
         """Annotate candidate with context evidence (mutates and returns)."""
         evidence = candidate.evidence or ""
         value = candidate.analysis_value
-        text = " ".join(
-            part for part in (evidence, candidate.match.raw_value, value) if part
-        )
+        text = " ".join(part for part in (evidence, candidate.match.raw_value, value) if part)
         if not text and value is None:
             return candidate
 
@@ -107,9 +121,7 @@ class ContextAnalyzer:
             if target and candidate.analysis_value is None:
                 candidate.analysis_value = target
 
-        if is_template_value(value) or (
-            value is None and re.search(r"\{\{|\$\{|<%", evidence)
-        ):
+        if is_template_value(value) or (value is None and re.search(r"\{\{|\$\{|<%", evidence)):
             _add_negative(candidate, NegativeEvidence.GENERATED_TEMPLATE)
             kinds.append(ContextKind.GENERATED_TEMPLATE)
 
@@ -127,21 +139,54 @@ class ContextAnalyzer:
             _add_negative(candidate, NegativeEvidence.TEST_FIXTURE)
             kinds.append(ContextKind.TEST_FIXTURE)
 
-        if _STATIC_ASSIGNMENT.search(evidence) or _quoted_static_literal(value):
-            # Only treat as positive static when not already a runtime/form/empty shell.
-            if not {
-                ContextKind.RUNTIME_REFERENCE,
-                ContextKind.FORM_FIELD,
-                ContextKind.EMPTY_ASSIGNMENT,
-                ContextKind.SELF_REFERENCE,
-            } & set(kinds):
-                _add_positive(candidate, PositiveEvidence.STATIC_LITERAL)
-                _add_positive(candidate, PositiveEvidence.STATIC_ASSIGNMENT)
-                kinds.append(ContextKind.STATIC_ASSIGNMENT)
+        hard_context = {
+            ContextKind.RUNTIME_REFERENCE,
+            ContextKind.FORM_FIELD,
+            ContextKind.EMPTY_ASSIGNMENT,
+            ContextKind.SELF_REFERENCE,
+        }
+
+        nested_hit = bool(_NESTED_PROPERTY.search(evidence) or _NESTED_PROPERTY.search(text))
+        static_hit = bool(_STATIC_ASSIGNMENT.search(evidence) or _quoted_static_literal(value))
+        if (static_hit or nested_hit) and not (hard_context & set(kinds)):
+            _add_positive(candidate, PositiveEvidence.STATIC_LITERAL)
+            _add_positive(candidate, PositiveEvidence.STATIC_ASSIGNMENT)
+            kinds.append(ContextKind.STATIC_ASSIGNMENT)
+            if nested_hit:
+                _add_positive(candidate, PositiveEvidence.NESTED_OBJECT_PROPERTY)
+                _add_positive(candidate, PositiveEvidence.STRUCTURAL_ASSIGNMENT)
+                kinds.append(ContextKind.NESTED_OBJECT)
 
         if _CONFIG_OBJECT.search(text) and ContextKind.RUNTIME_REFERENCE not in kinds:
             _add_positive(candidate, PositiveEvidence.CONFIGURATION_ASSIGNMENT)
             kinds.append(ContextKind.CONFIGURATION)
+
+        if _DESTRUCTURE_MARKER.search(text):
+            kinds.append(ContextKind.DESTRUCTURED)
+            # Destructuring without a literal RHS is not confirmation evidence.
+            if value is None or is_runtime_reference(value, evidence=evidence):
+                _add_negative(candidate, NegativeEvidence.UNRESOLVED_REFERENCE)
+
+        if (
+            (_UNRESOLVED_RHS.search(evidence) or _UNRESOLVED_RHS.search(text))
+            and not static_hit
+            and not nested_hit
+        ):
+            _add_negative(candidate, NegativeEvidence.UNRESOLVED_REFERENCE)
+            _add_negative(candidate, NegativeEvidence.RUNTIME_REFERENCE)
+
+        # Wider windows can place unrelated sensitive-looking words nearby.
+        # Mark weak proximity only when no structural/static assignment exists.
+        if (
+            not static_hit
+            and not nested_hit
+            and ContextKind.STATIC_ASSIGNMENT not in kinds
+            and re.search(r"\b(?:password|secret|token|api[_-]?key)\b", evidence, re.I)
+            and value
+            and value not in evidence
+        ):
+            _add_negative(candidate, NegativeEvidence.WEAK_TEXTUAL_PROXIMITY)
+            kinds.append(ContextKind.WEAK_PROXIMITY)
 
         candidate.context_kind = _primary_kind(kinds)
         return candidate
@@ -181,7 +226,10 @@ def _primary_kind(kinds: list[ContextKind]) -> ContextKind:
         ContextKind.DOCUMENTATION,
         ContextKind.TEST_FIXTURE,
         ContextKind.STATIC_ASSIGNMENT,
+        ContextKind.NESTED_OBJECT,
         ContextKind.CONFIGURATION,
+        ContextKind.DESTRUCTURED,
+        ContextKind.WEAK_PROXIMITY,
     )
     for kind in priority:
         if kind in kinds:

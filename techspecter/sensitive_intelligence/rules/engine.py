@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from techspecter.sensitive_intelligence.context_window import build_evidence_window
 from techspecter.sensitive_intelligence.detectors.base import BaseSensitiveDetector, DetectorMatch
 from techspecter.sensitive_intelligence.models import FindingCategory, FindingType
 from techspecter.sensitive_intelligence.rules.catalog import builtin_rules
@@ -43,11 +44,7 @@ class RuleEngine:
             if rule.validator is not None and not rule.validator(raw, match):
                 continue
             start = match.start()
-            line = content.count("\n", 0, start) + 1
-            line_start = content.rfind("\n", 0, start) + 1
-            column = start - line_start + 1
-            snippet_start = max(0, start - 40)
-            snippet_end = min(len(content), match.end() + 40)
+            window = build_evidence_window(content, start, match.end())
             confidence = rule.confidence
             if rule.validator is not None:
                 confidence = min(100.0, confidence + 3.0)
@@ -64,10 +61,10 @@ class RuleEngine:
                     matched_pattern=rule.pattern.pattern,
                     confidence=confidence,
                     severity=rule.severity,
-                    evidence=content[snippet_start:snippet_end],
-                    line_number=line,
-                    byte_offset=start,
-                    column_number=column,
+                    evidence=window.snippet,
+                    line_number=window.line_number,
+                    byte_offset=window.byte_offset,
+                    column_number=window.column_number,
                     category=FindingCategory(rule.category.value),
                     rule_id=rule.rule_id,
                     rule_name=rule.name,

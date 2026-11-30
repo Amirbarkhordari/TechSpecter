@@ -79,7 +79,10 @@ internal config, contact). Policies do not duplicate JWT/PEM/AWS/GitHub/entropy 
 | `models.py` | Finding types, categories, severity, confidence, report models |
 | `candidates/` | Candidate validation spine (see above) |
 | `rules/` | Extensible rule engine (`DetectionRule`, validators, catalog, `RuleEngine`) |
-| `javascript_intel.py` | Extract `window.__NEXT_DATA__`, `__INITIAL_STATE__`, `process.env`, etc. |
+| `javascript_intel.py` | Extract `__NEXT_DATA__` / config objects via balanced structural scan (SI-R3) |
+| `context_window.py` | Bounded expandable evidence windows beyond legacy ±30/±40 (SI-R3) |
+| `structural.py` | Lightweight brace-balanced object + nested property walker (not a full AST) |
+| `classification/` | IP/hostname classifiers (SI-R2) |
 | `correlator.py` | Legacy regex helper + export of `CandidateCorrelator` |
 | `registry.py` | Pluggable detector registration |
 | `engine.py` | Orchestration |
@@ -217,6 +220,38 @@ Sensitive configuration heuristics for IPs/hostnames use reusable classifiers un
 **Path/pattern markers** (`internal-api-endpoint`, `debug-endpoint`, `backup-endpoint`, `environment-config`, `feature-flag`) keep marker-style confirmation (not hostname/IP classification).
 
 **Limitations:** classification reduces common CDN/public/false-positive classes; it does not claim zero false positives on all real-world bundles. IPv6 detector coverage beyond classification helpers is unchanged.
+
+### Context intelligence (SI-R3)
+
+SI-R3 improves assignment/object understanding **without** a full JavaScript AST and **without** treating wider context as confirmation.
+
+**Evidence windows (`context_window.build_evidence_window`):**
+- Prefer containing line(s) (±1 surrounding line by default).
+- Fallback character radius **160** (replacing legacy ±30/±40), capped at **480** snippet chars.
+- Asset scan soft-cap **2_000_000** chars; match offsets/line/column preserved.
+
+**Structural extraction (`structural.py` + `javascript_intel.py`):**
+- Balanced `{...}` extraction with awareness of quotes, escapes, line/block comments, and template literals (interpolation is not treated as a resolved secret).
+- Nested string-property walking for minified / unquoted-key objects (depth ≤ 32, nodes ≤ 8000, object ≤ 500k chars).
+- `__NEXT_DATA__` from JS assignment **and** `<script id="__NEXT_DATA__">` JSON tags.
+- Simple destructuring `const { a, b } = source` recognized as names-only markers (no invented values).
+- `process.env.*` remains name-only (not literal secrets).
+
+**Evidence distinctions:**
+- `NESTED_OBJECT_PROPERTY` / `STRUCTURAL_ASSIGNMENT` — structural key:value association.
+- `UNRESOLVED_REFERENCE` — runtime/destructure without literal RHS (hard-reject for confirmation).
+- `WEAK_TEXTUAL_PROXIMITY` — nearby sensitive words without structural assignment (does not escalate).
+
+**Context extraction ≠ confirmation.** Detector matches still pass the candidate-validation spine. SI-R1/SI-R2 guarantees remain mandatory.
+
+**Unsupported / deferred:** full AST; unrestricted dataflow (SI-R6); cross-asset correlation graphs (SI-R5); complete ES language coverage (regex literals as comments, exotic unicode escapes, etc. fail safely).
+
+**Coverage matrix mapping (executed in `tests/test_sensitive_context_intelligence.py`):**
+| ID | Scenario | Test | Status |
+|---|---|---|---|
+| M1 | Template interpolation vs static secret | `test_m1_template_literal_interpolation_not_confirmed`, `test_m1_static_literal_secret_remains_detectable` | Covered |
+| M2 | Concatenated `"sk_" + "live_..."` | `test_m2_concatenated_string_secret_behavior` | Covered (no invented confirmation) |
+| M9 | Large minified single-line provenance | `test_m9_large_minified_single_line_preserves_line_provenance` | Covered |
 
 ## Validation
 

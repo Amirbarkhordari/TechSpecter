@@ -6,6 +6,7 @@ import re
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 
+from techspecter.sensitive_intelligence.context_window import build_evidence_window
 from techspecter.sensitive_intelligence.models import (
     ConfidenceLevel,
     FindingCategory,
@@ -62,10 +63,7 @@ class BaseSensitiveDetector(ABC):
                 raw = match.group(0)
                 value = self._redact_value(subtype, raw) if redact else raw
                 start = match.start()
-                line = content.count("\n", 0, start) + 1
-                snippet_start = max(0, start - 30)
-                snippet_end = min(len(content), match.end() + 30)
-                line_start = content.rfind("\n", 0, start) + 1
+                window = build_evidence_window(content, start, match.end())
                 matches.append(
                     DetectorMatch(
                         finding_type=ftype,
@@ -74,10 +72,10 @@ class BaseSensitiveDetector(ABC):
                         matched_pattern=pattern.pattern,
                         confidence=confidence,
                         severity=severity,
-                        evidence=content[snippet_start:snippet_end],
-                        line_number=line,
-                        byte_offset=start,
-                        column_number=start - line_start + 1,
+                        evidence=window.snippet,
+                        line_number=window.line_number,
+                        byte_offset=window.byte_offset,
+                        column_number=window.column_number,
                         category=_category_for_finding_type(ftype),
                         raw_value=raw,
                     ),

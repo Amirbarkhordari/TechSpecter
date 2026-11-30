@@ -132,15 +132,15 @@ Also related (not in the 193 count above, but SI-adjacent): fingerprint CLI disp
 
 | ID | Scenario | Why |
 |---|---|---|
-| M1 | Secret in template literal `` `sk_live_${x}` `` vs static | Template negative may over-reject or under-detect |
-| M2 | Concatenated string secret `"sk_" + "live_..."` | Regex may miss |
+| M1 | Secret in template literal `` `sk_live_${x}` `` vs static | **SI-R3 covered** — `test_m1_*` in `test_sensitive_context_intelligence.py` |
+| M2 | Concatenated string secret `"sk_" + "live_..."` | **SI-R3 covered** — concatenation must not invent confirmed secrets (`test_m2_*`) |
 | M3 | Unicode / `\uXXXX` escaped secret | Decoding gap |
 | M4 | Secret only in source-map original content with bundle duplicate | Dedup + provenance |
 | M5 | Cross-file username + password (adjacent assets) | Correlation is same-asset only |
 | M6 | Custom API key prefix unknown to catalog | Coverage gap |
 | M7 | Intermediate variable assignment `const x = "secret"; password = x` | No dataflow |
 | M8 | SI engine vs SecretPatternAnalyzer disagreement on same content | Dual-path consistency |
-| M9 | Large minified single-line file (performance + line numbers) | Line provenance quality |
+| M9 | Large minified single-line file (performance + line numbers) | **SI-R3 covered** — `test_m9_large_minified_single_line_preserves_line_provenance` |
 | M10 | Basic Auth / internal endpoint triage correctness vs severity | Real-world classification |
 
 ---

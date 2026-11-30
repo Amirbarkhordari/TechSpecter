@@ -4,7 +4,7 @@
 |---|---|
 | Based on audit | [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) |
 | Date | 2026-11-29 |
-| Status | SI-R1 + SI-R2 implemented on `feature/sensitive-intelligence-si-r2` (2026-11-30); later phases remain proposed |
+| Status | SI-R1 + SI-R2 + SI-R3 implemented on `feature/sensitive-intelligence-si-r3` (2026-11-30); later phases remain proposed |
 
 Priority order: correctness → FP reduction without FN increase → coverage → context/value intelligence → correlation → provenance/reporting → performance → maintainability.
 
@@ -73,24 +73,29 @@ Priority order: correctness → FP reduction without FN increase → coverage �
 
 ## Phase SI-R3 — Context Intelligence Beyond ±30 Character Snippets
 
+**Status: Implemented** on `feature/sensitive-intelligence-si-r3` (2026-11-30).
+
 **Objective:** Improve assignment/object-key understanding without claiming full AST initially.
 
 **Problems addressed:** Context uses detector evidence windows; nested objects, destructuring, intermediate variables missed; `javascript_intel` non-greedy `.*?` JSON extraction fragile on minified bundles.
 
-**Affected modules:** `detectors/base.py` (snippet window), `context.py`, `javascript_intel.py`, optionally lightweight tokenizer.
+**Affected modules (as shipped):** `context_window.py`, `structural.py`, `javascript_intel.py`, `detectors/base.py`, `rules/engine.py`, `candidates/context.py`, `candidates/models.py`, `candidates/validator.py` / `quality_gate.py` (unresolved-reference reject).
 
-**Architectural changes:**
-- Expand evidence window or pass surrounding line(s).
-- Improve config object extraction robustness for minified JS.
-- Optional structural extraction for object property pairs (still no mandatory full AST).
+**Architectural changes (as shipped):**
+- Bounded expandable evidence windows (line-aware + radius fallback; default radius 160, max snippet 480).
+- Balanced brace object extraction with string/comment awareness (not a full JS AST).
+- Nested string-property walking for minified/unquoted-key objects.
+- `__NEXT_DATA__` HTML script-tag + assignment extraction with nested braces.
+- Structural evidence: `NESTED_OBJECT_PROPERTY` / `STRUCTURAL_ASSIGNMENT`; unresolved refs remain non-confirming.
+- Context extraction never bypasses candidate validation.
 
-**Required tests:** Nested object secrets; minified single-line assignments; `__NEXT_DATA__` large object.
+**Required tests:** `tests/test_sensitive_context_intelligence.py` (nested/minified/NEXT_DATA/destructure/M1/M2/M9 + SI-R1/R2 regressions).
 
-**Acceptance criteria:** Documented scenarios in M1/M2/M9 from coverage matrix pass.
+**Acceptance criteria:** Documented scenarios in M1/M2/M9 from coverage matrix pass (mapped in SI docs).
 
-**Regression risks:** Performance on large assets; new FPs from wider context.
+**Regression risks:** Performance on large assets; new FPs from wider context (mitigated by existing FP controls + unresolved/weak-proximity signals).
 
-**Dependencies:** SI-R2 recommended first for config FPs.
+**Dependencies:** SI-R2 (preserved).
 
 **Deliverables:** Context extraction improvements + tests.
 

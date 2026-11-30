@@ -48,6 +48,9 @@ class ContextKind(StrEnum):
     GENERATED_TEMPLATE = "generated_template"
     FORM_FIELD = "form_field"
     CONFIGURATION = "configuration"
+    NESTED_OBJECT = "nested_object"
+    DESTRUCTURED = "destructured"
+    WEAK_PROXIMITY = "weak_proximity"
     UNKNOWN = "unknown"
 
 
@@ -67,6 +70,8 @@ class PositiveEvidence(StrEnum):
     INTERNAL_HOSTNAME = "internal_hostname"
     INFRASTRUCTURE_ASSIGNMENT = "infrastructure_assignment"
     MULTI_SIGNAL_CORROBORATION = "multi_signal_corroboration"
+    NESTED_OBJECT_PROPERTY = "nested_object_property"
+    STRUCTURAL_ASSIGNMENT = "structural_assignment"
 
 
 class NegativeEvidence(StrEnum):
@@ -95,6 +100,8 @@ class NegativeEvidence(StrEnum):
     PUBLIC_HOSTNAME = "public_hostname"
     CDN_OR_HOSTING_CONTEXT = "cdn_or_hosting_context"
     INSUFFICIENT_INFRASTRUCTURE_CONTEXT = "insufficient_infrastructure_context"
+    WEAK_TEXTUAL_PROXIMITY = "weak_textual_proximity"
+    UNRESOLVED_REFERENCE = "unresolved_reference"
 
 
 class CorrelationType(StrEnum):
