@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import logging
 import time
 from dataclasses import dataclass, field
@@ -21,8 +22,14 @@ from techspecter.sensitive_intelligence.models import (
     SensitiveIntelligenceSummary,
     SeverityLevel,
 )
+from techspecter.sensitive_intelligence.object_membership import stamp_object_membership
 from techspecter.sensitive_intelligence.registry import DetectorRegistry
+from techspecter.sensitive_intelligence.sourcemap_provenance import (
+    build_sourcemap_links,
+    provenance_group_id,
+)
 from techspecter.sensitive_intelligence.sources import collect_text_assets
+from techspecter.sensitive_intelligence.target_scope import resolve_asset_scope, scope_key
 from techspecter.sensitive_intelligence.tracker import FindingTracker
 
 logger = logging.getLogger(__name__)
@@ -50,10 +57,31 @@ class SensitiveIntelligenceEngine:
             len(assets),
         )
 
+        sourcemap_links = build_sourcemap_links(assets)
+        all_candidates = []
+
         for asset in assets:
+            asset_scope = resolve_asset_scope(asset.url, target_url=target_url)
+            asset_scope_key = scope_key(asset_scope)
+            # Cross-asset pairing only when the asset host exactly matches the target.
+            target_scope = resolve_asset_scope(target_url, target_url=target_url)
+            cross_asset_scope = (
+                asset_scope_key
+                if asset_scope is not None
+                and target_scope is not None
+                and asset_scope.key == target_scope.key
+                else None
+            )
+            prov_group = provenance_group_id(asset.url, sourcemap_links)
+
+            # Accumulate body + structural snippets into one per-asset batch so
+            # same-asset pairs are not fragmented across scan targets (SI-R5).
+            asset_batch = []
             scan_targets = [asset.content, *extract_javascript_config_snippets(asset.content)]
             for content in scan_targets:
-                batch = []
+                content_digest = hashlib.sha256(
+                    content.encode("utf-8", errors="replace"),
+                ).hexdigest()[:16]
                 for detector in self.registry.all():
                     for match in detector.detect(content):
                         candidate = self.validator.validate_match(
@@ -61,31 +89,41 @@ class SensitiveIntelligenceEngine:
                             detector_id=detector.detector_id,
                             source=asset,
                         )
-                        batch.append(candidate)
+                        candidate.target_scope_id = cross_asset_scope
+                        candidate.provenance_group_id = prov_group
+                        candidate.scan_content_digest = content_digest
+                        asset_batch.append(candidate)
 
-                correlations = self.correlator.correlate(batch)
-                correlated_candidates = self.correlator.apply_correlations(batch, correlations)
+            stamp_object_membership(asset_batch, asset.content)
+            all_candidates.extend(asset_batch)
 
-                for candidate in batch:
-                    related = [
-                        item
-                        for item in correlations
-                        if candidate.candidate_id in item.candidate_ids
-                        or item.correlation_id in candidate.correlation_ids
-                    ]
-                    calibrate_candidate(candidate, correlations=related)
-                    _record_candidate_stat(candidate_stats, candidate.validation_state)
-                    tracker.add_confirmed_candidate(candidate)
+        correlations = self.correlator.correlate(
+            all_candidates,
+            sourcemap_links=sourcemap_links,
+        )
+        correlated_candidates = self.correlator.apply_correlations(
+            all_candidates,
+            correlations,
+        )
 
-                for candidate in correlated_candidates:
-                    related = [
-                        item
-                        for item in correlations
-                        if item.correlation_id in candidate.correlation_ids
-                    ]
-                    calibrate_candidate(candidate, correlations=related)
-                    _record_candidate_stat(candidate_stats, candidate.validation_state)
-                    tracker.add_confirmed_candidate(candidate)
+        for candidate in all_candidates:
+            related = [
+                item
+                for item in correlations
+                if candidate.candidate_id in item.candidate_ids
+                or item.correlation_id in candidate.correlation_ids
+            ]
+            calibrate_candidate(candidate, correlations=related)
+            _record_candidate_stat(candidate_stats, candidate.validation_state)
+            tracker.add_confirmed_candidate(candidate)
+
+        for candidate in correlated_candidates:
+            related = [
+                item for item in correlations if item.correlation_id in candidate.correlation_ids
+            ]
+            calibrate_candidate(candidate, correlations=related)
+            _record_candidate_stat(candidate_stats, candidate.validation_state)
+            tracker.add_confirmed_candidate(candidate)
 
         findings = sorted(
             tracker.all(),

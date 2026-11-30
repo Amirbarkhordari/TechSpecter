@@ -112,6 +112,17 @@ class CorrelationType(StrEnum):
     AWS_ACCESS_KEY_SECRET_PAIR = "aws_access_key_secret_pair"
     TOKEN_AUTHORIZATION_PAIR = "token_authorization_pair"
     DATABASE_CREDENTIAL_SET = "database_credential_set"
+    # SI-R5: provenance link only — never confirms secrets by itself.
+    SOURCE_MAP_PROVENANCE = "source_map_provenance"
+
+
+class CorrelationScope(StrEnum):
+    """How a correlation was established (SI-R5)."""
+
+    SAME_ASSET_PROXIMITY = "same_asset_proximity"
+    SAME_OBJECT = "same_object"
+    CROSS_ASSET_SAME_TARGET = "cross_asset_same_target"
+    SOURCE_MAP = "source_map"
 
 
 @dataclass(slots=True)
@@ -143,6 +154,13 @@ class SensitiveCandidate:
     negative_evidence: list[NegativeEvidence] = field(default_factory=list)
     validation_state: ValidationState = ValidationState.PENDING
     rejection_reason: str | None = None
+    # SI-R5 structural / scope annotations (optional; never store raw secrets here).
+    target_scope_id: str | None = None
+    object_span_id: str | None = None
+    object_parent_path: str | None = None
+    provenance_group_id: str | None = None
+    # Distinguishes full-asset body vs structural snippet scan blobs.
+    scan_content_digest: str | None = None
 
     @property
     def finding_type(self) -> FindingType:
@@ -203,3 +221,8 @@ class SensitiveCorrelation:
     raw_value: str | None = None
     severity_hint: SeverityLevel = SeverityLevel.HIGH
     base_confidence: float = 90.0
+    # SI-R5: explicit scope / strength / provenance (no raw secrets).
+    correlation_scope: CorrelationScope = CorrelationScope.SAME_ASSET_PROXIMITY
+    target_scope_id: str | None = None
+    related_asset_ids: list[str] = field(default_factory=list)
+    provenance_notes: list[str] = field(default_factory=list)

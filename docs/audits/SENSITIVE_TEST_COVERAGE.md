@@ -20,6 +20,7 @@ Related: [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) · [
 | `tests/test_sensitive_candidate_validation.py` | Candidate spine confirmation boundary | 9 | Unit / regression |
 | `tests/test_sensitive_context_value_analysis.py` | Placeholders, runtime, context kinds | ~45 (parametrized) | Unit / regression |
 | `tests/test_sensitive_correlation_policies.py` | Five correlation types + policies + severity | 10 | Unit / regression |
+| `tests/test_sensitive_correlation_expansion.py` | SI-R5 cross-asset / object / source-map correlation | ~25 | Unit / regression |
 | `tests/test_sensitive_final_regression.py` | FP/TP corpus, correlation matrix, provenance, NODE_ENV | ~68 (parametrized) | Regression |
 | `tests/test_generic_sensitive_evidence_contracts.py` | Metadata vs value contracts | 20 | Contract / regression |
 | `tests/test_sensitive_extractor.py` | Artifact extractor secrets/build/debug | 2 | Unit (parallel path) |
@@ -69,8 +70,8 @@ Also related (not in the 193 count above, but SI-adjacent): fingerprint CLI disp
 | AWS_ACCESS_KEY_SECRET_PAIR | Yes | Same |
 | TOKEN_AUTHORIZATION_PAIR | Yes | Same |
 | DATABASE_CREDENTIAL_SET | Yes | Same |
-| Cross-asset correlation | **No** | Not implemented — no tests expected |
-| Source-map original ↔ bundle correlation | **No** | Missing |
+| Cross-asset correlation | **SI-R5 covered** | `test_cross_asset_*` / target-scope isolation in `test_sensitive_correlation_expansion.py` |
+| Source-map original ↔ bundle correlation | **Partial SI-R5** | Explicit link + duplicate location merge / provenance; no external map fetch |
 
 ### Severity / confidence / quality gates
 
@@ -135,8 +136,8 @@ Also related (not in the 193 count above, but SI-adjacent): fingerprint CLI disp
 | M1 | Secret in template literal `` `sk_live_${x}` `` vs static | **SI-R3 covered** — `test_m1_*` in `test_sensitive_context_intelligence.py` |
 | M2 | Concatenated string secret `"sk_" + "live_..."` | **SI-R3 covered** — concatenation must not invent confirmed secrets (`test_m2_*`) |
 | M3 | Unicode / `\uXXXX` escaped secret | Decoding gap |
-| M4 | Secret only in source-map original content with bundle duplicate | Dedup + provenance |
-| M5 | Cross-file username + password (adjacent assets) | Correlation is same-asset only |
+| M4 | Secret only in source-map original content with bundle duplicate | **Partial SI-R5** — provenance links + tracker merge when both collected |
+| M5 | Cross-file username + password (adjacent assets) | **SI-R5 covered** — same exact target scope only (`test_cross_asset_username_password_same_target`) |
 | M6 | Custom API key prefix unknown to catalog | **Partial SI-R4** — documented prefixes added; unknown custom prefixes still rely on entropy/`generic-api-key` |
 | M7 | Intermediate variable assignment `const x = "secret"; password = x` | No dataflow |
 | M8 | SI engine vs SecretPatternAnalyzer disagreement on same content | Dual-path consistency |

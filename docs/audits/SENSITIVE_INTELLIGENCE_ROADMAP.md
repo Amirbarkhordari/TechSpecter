@@ -4,7 +4,7 @@
 |---|---|
 | Based on audit | [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) |
 | Date | 2026-11-29 |
-| Status | SI-R1…SI-R4 implemented on `feature/sensitive-intelligence-si-r4` (2026-11-30); later phases remain proposed |
+| Status | SI-R1…SI-R5 implemented on `feature/sensitive-intelligence-si-r5` (2026-11-30); later phases remain proposed |
 
 Priority order: correctness → FP reduction without FN increase → coverage → context/value intelligence → correlation → provenance/reporting → performance → maintainability.
 
@@ -136,26 +136,31 @@ Priority order: correctness → FP reduction without FN increase → coverage �
 
 ## Phase SI-R5 — Correlation Across Assets and Structures
 
-**Objective:** Correlate related credentials beyond same-asset ±8 lines.
+**Status: Implemented** on `feature/sensitive-intelligence-si-r5` (2026-11-30).
+
+**Objective:** Correlate related credentials beyond same-asset ±8 lines while preserving validation and severity ceilings.
 
 **Problems addressed:** Same-asset only; no object-property graph; no source-map original↔bundle linking.
 
-**Affected modules:** `candidates/correlation.py`, engine batching, optionally asset graph.
+**Affected modules (as shipped):** `candidates/correlation.py`, `candidates/models.py` (`CorrelationScope`, `SOURCE_MAP_PROVENANCE`), `engine.py` (target-scoped multi-asset batching), `target_scope.py`, `object_membership.py`, `sourcemap_provenance.py`, `tracker.py` (merge correlation metadata), `tests/test_sensitive_correlation_expansion.py`.
 
-**Architectural changes:**
-- Optional same-target cross-asset correlation with stricter confidence.
-- Object-literal property proximity (same brace block) as stronger signal than line distance alone.
-- Source-map duplicate suppression keyed by content hash already partially handled — add provenance link fields.
+**Architectural changes (as shipped):**
+- Exact scheme+host+port target-scope identity; ambiguous/missing scope disables cross-asset pairing.
+- Same-target cross-asset credential pairs (username/password, client id/secret, AWS) with stricter HIGH severity / lower confidence contribution.
+- Same-object membership via SI-R3 spans (parent-path isolation for nested siblings); preferred over ±8-line proximity.
+- Scan-content digest prevents false proximity across structural snippet blobs.
+- Source-map links from explicit `sourceMappingURL` / map `file` metadata only; provenance correlations do not materialize credential findings.
+- Deterministic correlation IDs; bounded cross-asset role/pair budgets.
 
-**Required tests:** Cross-file user/pass; object block pairs; map/bundle duplicate merge.
+**Required tests:** `tests/test_sensitive_correlation_expansion.py` (+ existing correlation/policy suites).
 
-**Acceptance criteria:** Documented correlation types remain; new relationships tested; weak pairs still non-CRITICAL.
+**Acceptance criteria:** Cross-target isolation; object-boundary respect; weak pairs non-CRITICAL; SI-R1…R4 regressions green.
 
-**Regression risks:** Over-correlation escalating severity.
+**Regression risks:** Over-correlation escalating severity (mitigated by scope/strength gates).
 
-**Dependencies:** SI-R1 (provenance fields), SI-R3.
+**Dependencies:** SI-R1 (provenance fields), SI-R3, SI-R4 preserved.
 
-**Deliverables:** Correlator v2 + tests.
+**Deliverables:** Correlator v2 + tests + docs.
 
 **Complexity:** High.
 

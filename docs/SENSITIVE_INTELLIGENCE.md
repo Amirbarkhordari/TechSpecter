@@ -280,6 +280,25 @@ SI-R4 adds narrowly scoped, documented provider formats and bounded reconstructi
 
 **Deferred:** unrestricted dataflow (SI-R6), unicode-only M3 beyond JSON-escape, speculative custom prefixes without documented formats, live API validation.
 
+### Correlation expansion (SI-R5)
+
+SI-R5 extends `CandidateCorrelator` beyond same-asset ±8-line proximity. **Correlation enriches evidence; it does not replace candidate validation or quality gates.**
+
+| Relationship | Behavior |
+|---|---|
+| Same-asset proximity | Existing ±8-line pairs (unchanged semantics) |
+| Same-object membership | SI-R3 object spans + equal parent path; works beyond ±8 lines; nested siblings stay isolated |
+| Cross-asset same target | Exact `scheme://host:port` match with the authorized target only; username/password, client id/secret, AWS pairs; stricter HIGH severity / lower confidence contribution |
+| Source-map provenance | Explicit `sourceMappingURL` / map `file` links only; stamps provenance; does **not** materialize credential findings |
+
+**Target isolation:** different registrable domains, subdomains, or ports do not correlate. Missing/ambiguous scope disables cross-asset pairing. Scan sessions are independent (`build()` has no global graph).
+
+**Safety:** weak/placeholder pairs stay non-CRITICAL; one confirmed neighbor cannot promote an unvalidated candidate; scan-content digests prevent false proximity across structural snippet blobs; correlation IDs are deterministic content hashes; cross-asset role/pair counts are bounded (`MAX_CROSS_ASSET_PER_ROLE` / `MAX_CROSS_ASSET_PAIRS`).
+
+**Tests:** `tests/test_sensitive_correlation_expansion.py` (plus existing correlation/policy suites).
+
+**Deferred to later phases:** unrestricted dataflow (SI-R6), multi-hop object graphs / cross-session correlation (SI-R7+), inventing provenance without map metadata.
+
 ## Validation
 
 Optional validators in `rules/validators.py`:

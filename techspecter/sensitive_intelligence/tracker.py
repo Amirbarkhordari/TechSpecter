@@ -90,7 +90,14 @@ class FindingTracker:
         )
         existing = self._findings.get(key)
         if existing is not None:
-            return self._merge(existing, location, candidate.confidence, key)
+            return self._merge(
+                existing,
+                location,
+                candidate.confidence,
+                key,
+                correlation_ids=list(candidate.correlation_ids),
+                correlation_types=_correlation_types_for_candidate(candidate),
+            )
 
         safe_evidence = sanitize_evidence_snippet(
             match.evidence,
@@ -259,6 +266,9 @@ class FindingTracker:
         location: FindingLocation,
         confidence: float,
         key: str,
+        *,
+        correlation_ids: list[str] | None = None,
+        correlation_types: list[str] | None = None,
     ) -> SensitiveFindingRecord:
         locations = list(existing.locations)
         if not _location_exists(locations, location):
@@ -270,6 +280,12 @@ class FindingTracker:
         )
         rel_paths = [item for item in rel_paths if item]
         merged_confidence = min(100.0, max(existing.confidence, confidence) + 2.0)
+        merged_ids = list(
+            dict.fromkeys([*existing.correlation_ids, *(correlation_ids or [])]),
+        )
+        merged_types = list(
+            dict.fromkeys([*existing.correlation_types, *(correlation_types or [])]),
+        )
         updated = existing.model_copy(
             update={
                 "locations": locations,
@@ -278,6 +294,8 @@ class FindingTracker:
                 "occurrence_count": existing.occurrence_count + 1,
                 "confidence": merged_confidence,
                 "confidence_level": BaseSensitiveDetector.confidence_level(merged_confidence),
+                "correlation_ids": merged_ids,
+                "correlation_types": merged_types,
             },
         )
         self._findings[key] = updated
@@ -315,8 +333,14 @@ def _location_exists(locations: list[FindingLocation], candidate: FindingLocatio
 def _correlation_types_for_candidate(candidate: SensitiveCandidate) -> list[str]:
     """Derive correlation type labels from candidate subtype when correlated."""
     subtype = candidate.subtype or ""
-    if subtype.startswith("correlated-"):
-        return [subtype]
-    if candidate.finding_type == FindingType.CREDENTIAL and "correlated" in subtype:
-        return [subtype]
-    return []
+    labels: list[str] = []
+    if (
+        subtype.startswith("correlated-")
+        or subtype == "source-map-provenance"
+        or (candidate.finding_type == FindingType.CREDENTIAL and "correlated" in subtype)
+    ):
+        labels.append(subtype)
+    # Member findings may carry correlation_ids without a correlated-* subtype.
+    if candidate.correlation_ids and not labels:
+        labels.append("correlated-member")
+    return labels

@@ -4,6 +4,7 @@ from techspecter.sensitive_intelligence.candidates.builder import build_candidat
 from techspecter.sensitive_intelligence.candidates.correlation import CandidateCorrelator
 from techspecter.sensitive_intelligence.candidates.models import (
     ContextKind,
+    CorrelationScope,
     CorrelationType,
     NegativeEvidence,
     PositiveEvidence,
@@ -28,6 +29,7 @@ from techspecter.sensitive_intelligence.candidates.validator import SensitiveCan
 __all__ = [
     "CandidateCorrelator",
     "ContextKind",
+    "CorrelationScope",
     "CorrelationType",
     "DetectorPolicy",
     "NegativeEvidence",
