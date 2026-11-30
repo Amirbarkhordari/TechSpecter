@@ -114,24 +114,24 @@ Validators (`rules/validators.py`): `validate_jwt`, `validate_pem`, `validate_aw
 
 ---
 
-## 3. Legacy Detectors (Implemented, Not Default-Executed)
+## 3. Legacy Detectors (Removed in SI-R8)
 
-| detector_id | Class | File | Status | Used by |
-|---|---|---|---|---|
-| `secret-detector` | `SecretDetector` | `detectors/secrets.py` | **Not registered** | Unit tests only (`test_sensitive_intelligence.py`) |
-| `credential-detector` | `CredentialDetector` | `detectors/credentials.py` | **Not registered** | Unit tests only |
-| `comment-detector` | `CommentDetector` | `detectors/comments.py` | **Not registered** | Unit tests only |
+| detector_id | Class | Former file | Disposition |
+|---|---|---|---|
+| `secret-detector` | `SecretDetector` | `detectors/secrets.py` | **Removed** — replaced by `secrets-rule-engine` |
+| `credential-detector` | `CredentialDetector` | `detectors/credentials.py` | **Removed** — replaced by `credentials-rule-engine` |
+| `comment-detector` | `CommentDetector` | `detectors/comments.py` | **Removed** — replaced by `developer-artifacts-rule-engine` |
 
-Overlap: hardcoded patterns largely superseded by catalog rules. Risk: tests may exercise non-production detectors.
+Tests migrated to rule-engine detectors (`test_sensitive_intelligence.py`). Isolation: `test_sensitive_legacy_cleanup.py`.
 
 ---
 
-## 4. Legacy Correlation Helper (Not Production Path)
+## 4. Legacy Correlation Helper (Removed in SI-R8)
 
-| Symbol | File | Status |
+| Symbol | Former file | Disposition |
 |---|---|---|
-| `correlate_credential_pairs` | `sensitive_intelligence/correlator.py` | Regex helper; **not imported** by engine |
-| Production correlator | `candidates/correlation.py` `CandidateCorrelator` | Used by engine |
+| `correlate_credential_pairs` | `sensitive_intelligence/correlator.py` | **Removed** (was unused by engine) |
+| Production correlator | `candidates/correlation.py` `CandidateCorrelator` | Active production path |
 
 ---
 

@@ -1,4 +1,8 @@
-"""Tests for Phase 7.3 sensitive data and secrets intelligence."""
+"""Production-path tests for Sensitive Intelligence basics (SI-R8 migrated).
+
+Assertions target rule-engine detectors and the candidate-validation spine.
+Legacy SecretDetector / CredentialDetector / CommentDetector modules were removed.
+"""
 
 from __future__ import annotations
 
@@ -6,14 +10,23 @@ import techspecter.crawler.discovery  # noqa: F401 — rebuild DiscoveryResult f
 from techspecter.asset_discovery.inventory import inventory_key
 from techspecter.asset_discovery.models import AssetCategory, AssetInventory, AssetRecord
 from techspecter.models.discovery import DiscoveryResult, DownloadResult, Target
+from techspecter.sensitive_intelligence.candidates.models import (
+    SensitiveCandidate,
+    ValidationState,
+    ValueStrength,
+)
 from techspecter.sensitive_intelligence.detectors.base import DetectorMatch
-from techspecter.sensitive_intelligence.detectors.comments import CommentDetector
-from techspecter.sensitive_intelligence.detectors.credentials import CredentialDetector
 from techspecter.sensitive_intelligence.detectors.emails import EmailDetector
-from techspecter.sensitive_intelligence.detectors.secrets import SecretDetector
 from techspecter.sensitive_intelligence.engine import SensitiveIntelligenceEngine
-from techspecter.sensitive_intelligence.models import ConfidenceLevel, FindingType, SeverityLevel
+from techspecter.sensitive_intelligence.models import (
+    ConfidenceLevel,
+    FindingCategory,
+    FindingType,
+    SeverityLevel,
+)
 from techspecter.sensitive_intelligence.report import build_report_sensitive_intelligence
+from techspecter.sensitive_intelligence.rules.engine import RuleEngine, RuleEngineDetector
+from techspecter.sensitive_intelligence.rules.models import RuleCategory
 from techspecter.sensitive_intelligence.sources import TextAssetSource, collect_text_assets
 from techspecter.sensitive_intelligence.tracker import FindingTracker
 
@@ -21,6 +34,19 @@ JWT_SAMPLE = (
     "eyJhbGciOiJIUzI1NiIs.eyJzdWIiOiIxMjM0NTY3ODkwIn0"
     ".dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsWPU"
 )
+
+
+def _rule_detector(
+    detector_id: str,
+    finding_type: FindingType,
+    category: RuleCategory,
+) -> RuleEngineDetector:
+    return RuleEngineDetector(
+        detector_id=detector_id,
+        finding_type=finding_type,
+        category=category,
+        engine=RuleEngine(),
+    )
 
 
 def test_email_detector_finds_addresses() -> None:
@@ -31,11 +57,14 @@ def test_email_detector_finds_addresses() -> None:
     assert all(match.finding_type == FindingType.EMAIL for match in matches)
 
 
-def test_secret_detector_finds_jwt_and_redacts() -> None:
-    """Verify JWT detection and redaction."""
-    token = JWT_SAMPLE
-    detector = SecretDetector()
-    matches = detector.detect(f'const token = "{token}";')
+def test_secrets_rule_engine_finds_jwt_and_redacts() -> None:
+    """Verify JWT detection and redaction via production secrets rule engine."""
+    detector = _rule_detector(
+        "secrets-rule-engine",
+        FindingType.SECRET,
+        RuleCategory.SECRETS,
+    )
+    matches = detector.detect(f'const token = "{JWT_SAMPLE}";')
     assert any(match.subtype == "jwt-token" for match in matches)
     assert all(
         "[redacted]" in match.matched_value or "jwt" in match.matched_value
@@ -44,17 +73,25 @@ def test_secret_detector_finds_jwt_and_redacts() -> None:
     )
 
 
-def test_credential_detector_finds_mongodb_uri() -> None:
-    """Verify MongoDB URI detection."""
-    detector = CredentialDetector()
+def test_credentials_rule_engine_finds_mongodb_uri() -> None:
+    """Verify MongoDB URI detection via production credentials rule engine."""
+    detector = _rule_detector(
+        "credentials-rule-engine",
+        FindingType.CREDENTIAL,
+        RuleCategory.CREDENTIALS,
+    )
     content = 'const uri = "mongodb://user:pass@localhost:27017/app";'
     matches = detector.detect(content)
     assert any(match.subtype == "mongodb-uri" for match in matches)
 
 
-def test_comment_detector_finds_todo_and_fixme() -> None:
-    """Verify developer comment markers."""
-    detector = CommentDetector()
+def test_developer_artifacts_rule_engine_finds_todo_and_fixme() -> None:
+    """Verify developer comment markers via production artifacts rule engine."""
+    detector = _rule_detector(
+        "developer-artifacts-rule-engine",
+        FindingType.COMMENT,
+        RuleCategory.DEVELOPER_ARTIFACTS,
+    )
     matches = detector.detect("// TODO: remove before release\n/* FIXME: broken */")
     subtypes = {match.subtype for match in matches}
     assert "todo-comment" in subtypes
@@ -62,9 +99,8 @@ def test_comment_detector_finds_todo_and_fixme() -> None:
 
 
 def test_finding_tracker_deduplicates_across_files() -> None:
-    """Verify identical findings merge with multiple file references."""
+    """Verify identical confirmed findings merge with multiple file references."""
     tracker = FindingTracker()
-    detector = EmailDetector()
     match = DetectorMatch(
         finding_type=FindingType.EMAIL,
         subtype="email",
@@ -72,19 +108,29 @@ def test_finding_tracker_deduplicates_across_files() -> None:
         matched_pattern="email",
         confidence=85.0,
         severity=SeverityLevel.MEDIUM,
+        category=FindingCategory.CONTACT_INFORMATION,
+        raw_value="user@example.com",
     )
-    tracker.add_match(
-        match,
-        detector=detector,
-        source=TextAssetSource(url="https://example.com/a.js", filename="a.js", content=""),
-        allow_unvalidated_legacy=True,
-    )
-    tracker.add_match(
-        match,
-        detector=detector,
-        source=TextAssetSource(url="https://example.com/b.js", filename="b.js", content=""),
-        allow_unvalidated_legacy=True,
-    )
+    for url, filename in (
+        ("https://example.com/a.js", "a.js"),
+        ("https://example.com/b.js", "b.js"),
+    ):
+        candidate = SensitiveCandidate(
+            match=match,
+            detector_id="email-detector",
+            source_url=url,
+            source_file=filename,
+            asset_id=filename,
+            analysis_value="user@example.com",
+            value_strength=ValueStrength.REALISTIC,
+            original_confidence=85.0,
+            original_severity=SeverityLevel.MEDIUM,
+            adjusted_confidence=85.0,
+            adjusted_severity=SeverityLevel.MEDIUM,
+            validation_state=ValidationState.CONFIRMED,
+        )
+        assert tracker.add_confirmed_candidate(candidate) is not None
+
     findings = tracker.all()
     assert len(findings) == 1
     assert len(findings[0].source_files) == 2
@@ -105,7 +151,10 @@ def test_collect_text_assets_from_inventory() -> None:
     url = "https://example.com/app.js"
     key = inventory_key(url)
     discovery = DiscoveryResult(
-        target=Target(url="https://example.com/", original_url="https://example.com"),
+        target=Target(
+            url="https://example.com/",  # type: ignore[arg-type]
+            original_url="https://example.com",
+        ),
         asset_inventory=AssetInventory(
             target_url="https://example.com/",
             assets=[
@@ -129,10 +178,13 @@ def test_collect_text_assets_from_inventory() -> None:
 def test_engine_builds_report() -> None:
     """Verify engine produces findings with asset attribution."""
     discovery = DiscoveryResult(
-        target=Target(url="https://example.com/", original_url="https://example.com"),
+        target=Target(
+            url="https://example.com/",  # type: ignore[arg-type]
+            original_url="https://example.com",
+        ),
         downloads=[
             DownloadResult(
-                url="https://example.com/config.js",
+                url="https://example.com/config.js",  # type: ignore[arg-type]
                 filename="config.js",
                 download_success=True,
                 content=(
@@ -152,10 +204,13 @@ def test_engine_builds_report() -> None:
 def test_report_models_for_export() -> None:
     """Verify export-ready report models."""
     discovery = DiscoveryResult(
-        target=Target(url="https://example.com/", original_url="https://example.com"),
+        target=Target(
+            url="https://example.com/",  # type: ignore[arg-type]
+            original_url="https://example.com",
+        ),
         downloads=[
             DownloadResult(
-                url="https://example.com/app.js",
+                url="https://example.com/app.js",  # type: ignore[arg-type]
                 filename="app.js",
                 download_success=True,
                 content=f'const token = "{JWT_SAMPLE}";',
@@ -166,3 +221,13 @@ def test_report_models_for_export() -> None:
     export_model = build_report_sensitive_intelligence(report)
     assert export_model.total_findings >= 1
     assert export_model.findings
+
+
+def test_text_asset_source_still_constructible() -> None:
+    """Smoke: TextAssetSource remains usable for tracker/source helpers."""
+    source = TextAssetSource(
+        url="https://example.com/a.js",
+        filename="a.js",
+        content="x",
+    )
+    assert source.filename == "a.js"

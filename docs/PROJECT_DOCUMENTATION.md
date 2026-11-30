@@ -9,7 +9,7 @@
 | Document purpose | Canonical engineering reference for architecture, engines, history, testing, CLI, and operational behavior |
 | Last updated | 2026-11-30 |
 | Documentation version | 1.2.0 |
-| Current project status | **v1.0.0-rc1** (release candidate); SI-R7 SI scanning performance on `feature/sensitive-intelligence-si-r7` (verify with `git rev-parse HEAD`) |
+| Current project status | **v1.0.0-rc1** (release candidate); SI-R8 legacy cleanup on `feature/sensitive-intelligence-si-r8` (verify with `git rev-parse HEAD`) |
 | Source of truth | This document is the living engineering source of truth. Topic docs under `docs/` remain useful deep-dives. `README.md` remains the public-facing introduction. Implementation in `techspecter/` always supersedes outdated prose. Deep subsystem audits live under `docs/audits/` and are referenced below — they do not replace this document. |
 
 ---
@@ -323,7 +323,7 @@ False-positive prevention: `CandidateValidator`, `MatchQualityGate`, `FalsePosit
 | `IpDetector` | IPs | IP |
 | `UuidDetector` | UUIDs | UUID |
 
-**Legacy detector modules still present but not in the default registry:** `detectors/secrets.py` (`SecretDetector`), `detectors/credentials.py` (`CredentialDetector`), `detectors/comments.py` (`CommentDetector`). Rule-engine detectors supersede them for default scans. Status: **present / historically used / not default-enabled**.
+**SI-R8:** Legacy `SecretDetector` / `CredentialDetector` / `CommentDetector` modules and `correlator.py` were **removed**. Default scans use only `RuleEngineDetector` category adapters plus specialized detectors (`EncodedSecretDetector`, `ConcatSecretDetector`, `EntropySecretDetector`, contact/URL/IP/UUID detectors). Optional SI-R6 `DataflowLightSecretDetector` remains default-off. Deprecated `FindingTracker.add_match` is quarantined behind `allow_unvalidated_legacy=True` and is not used by the engine.
 
 #### Candidate validation spine
 
@@ -909,7 +909,7 @@ See Section 5. All listed tech/sensitive/version hardening commits are present a
 | CHANGELOG Unreleased | Post-RC hardening commits not fully listed |
 | ruff / black / mypy cleanliness | Currently failing on `main` (tests pass) |
 | Coverage gate | No fail-under threshold |
-| Legacy sensitive detectors | Files present; not default-registered |
+| Legacy sensitive detectors | **Removed in SI-R8** (rule-engine path only) |
 
 ### 12.4 Technical Debt
 
@@ -955,7 +955,7 @@ Non-goals remain: active scanning, exploitation, brute force, telemetry.
 | `docs/audits/SENSITIVE_INTELLIGENCE_AUDIT.md` | **Comprehensive SI engine audit** (architecture, FP/FN, evidence, reporting) |
 | `docs/audits/SENSITIVE_DETECTOR_INVENTORY.md` | Complete SI detector/rule/plugin inventory |
 | `docs/audits/SENSITIVE_TEST_COVERAGE.md` | SI test coverage matrix + verified run results |
-| `docs/audits/SENSITIVE_INTELLIGENCE_ROADMAP.md` | Proposed SI improvement phases (not implemented) |
+| `docs/audits/SENSITIVE_INTELLIGENCE_ROADMAP.md` | SI improvement phases SI-R1…SI-R8 (implemented on feature branches) |
 
 ### 13.1 Sensitive intelligence audit pointer
 
@@ -973,7 +973,9 @@ Use the 2026-11-29 audit set under `docs/audits/` as the verified implementation
 
 **SI-R6 (Dataflow-Light Secret Recovery) is implemented (experimental, default off)** on `feature/sensitive-intelligence-si-r6`: bounded same-function literal alias / alias-concat recovery behind `enable_dataflow_light` / `--enable-dataflow-light`, known-shape gate, runtime/`process.env` rejection, and corpus in `tests/test_sensitive_dataflow_light.py`.
 
-**SI-R7 (Performance and Scalability) is implemented** on `feature/sensitive-intelligence-si-r7`: per-asset scan-target digest dedupe, `ScanWorkIndex` detect cache, size guards with explicit `scan_completeness`, bounded same-asset correlation budgets, and smoke harness `python -m techspecter.sensitive_intelligence.benchmark`. Sequential execution retained (no parallelism). See `docs/SENSITIVE_INTELLIGENCE.md` and `docs/audits/SENSITIVE_INTELLIGENCE_ROADMAP.md`. Later roadmap phases remain proposed only.
+**SI-R7 (Performance and Scalability) is implemented** on `feature/sensitive-intelligence-si-r7`: per-asset scan-target digest dedupe, `ScanWorkIndex` detect cache, size guards with explicit `scan_completeness`, bounded same-asset correlation budgets, and smoke harness `python -m techspecter.sensitive_intelligence.benchmark`. Sequential execution retained (no parallelism).
+
+**SI-R8 (Maintainability and Legacy Cleanup) is implemented** on `feature/sensitive-intelligence-si-r8`: removed unused legacy detectors (`secrets`/`credentials`/`comments`) and `correlator.py`; migrated basic tests to rule-engine detectors; production import-path isolation tests in `tests/test_sensitive_legacy_cleanup.py`; quarantined `FindingTracker.add_match`. The Sensitive Intelligence roadmap phases SI-R1…SI-R8 are complete on their feature branches (not merged to `main` by this work).
 
 ---
 

@@ -15,7 +15,8 @@ Related: [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) · [
 
 | File | Role | Approx. tests | Kind |
 |---|---|---|---|
-| `tests/test_sensitive_intelligence.py` | Legacy detectors + tracker + engine basics | 9 | Unit / light integration |
+| `tests/test_sensitive_intelligence.py` | Rule-engine detectors + tracker + engine basics (SI-R8 migrated) | ~10 | Unit / light integration |
+| `tests/test_sensitive_legacy_cleanup.py` | SI-R8 production path isolation / removed legacy modules | ~7 | Unit / structural |
 | `tests/test_sensitive_rule_engine.py` | Catalog validators, rules, JS intel, categories | 10 | Unit |
 | `tests/test_sensitive_candidate_validation.py` | Candidate spine confirmation boundary | 9 | Unit / regression |
 | `tests/test_sensitive_context_value_analysis.py` | Placeholders, runtime, context kinds | ~45 (parametrized) | Unit / regression |
@@ -50,7 +51,7 @@ Also related (not in the 193 count above, but SI-adjacent): fingerprint CLI disp
 | Developer artifacts | Partial | Rule engine detects comments; limited FP corpus for comment volume |
 | Entropy detector | Indirect | Via high-entropy / generic paths in validation suites |
 | Contact detectors | Yes | Candidate-only + reporting exclusion |
-| Legacy Secret/Credential/Comment | Yes but **non-production** | `test_sensitive_intelligence.py` |
+| Legacy Secret/Credential/Comment | **Removed (SI-R8)**; coverage migrated to rule-engine | `test_sensitive_intelligence.py` + `test_sensitive_legacy_cleanup.py` |
 
 ### Candidate validation / context / value / evidence
 
@@ -150,6 +151,8 @@ Also related (not in the 193 count above, but SI-adjacent): fingerprint CLI disp
 
 ## 5. Execution Record
 
+Historical baseline (pre SI-R1…R8 expansion):
+
 ```
 Date: 2026-11-29 23:52:48 -05:00
 Python: 3.12.10
@@ -158,4 +161,6 @@ Result: 193 passed, 1 warning (pytest cache permission), ~3.95s
 Exit code: 0
 ```
 
-Do not reuse these counts without re-running.
+SI-R8 verification: re-run focused SI suites and full `pytest` on
+`feature/sensitive-intelligence-si-r8`; record fresh counts in the phase report.
+Do not reuse stale counts without re-running.

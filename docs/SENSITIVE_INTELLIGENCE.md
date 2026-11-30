@@ -11,13 +11,14 @@ DiscoveryPipeline.run()
         ├── collect_text_assets()          # reuse downloaded assets only
         ├── extract_javascript_config_snippets()
         ├── DetectorRegistry → DetectorMatch (evidence only)
-        ├── correlate_credential_pairs() → DetectorMatch (evidence only)
+        │     (RuleEngineDetector + specialized detectors; SI-R6 optional)
         ├── SensitiveCandidateValidator
         │     ├── build SensitiveCandidate
         │     ├── ContextAnalyzer / ValueAnalyzer
         │     ├── positive / negative evidence
         │     └── SensitiveMatchQualityGate
-        ├── FindingTracker (confirmed candidates only; dedupe + attribution)
+        ├── CandidateCorrelator (candidates/correlation.py)
+        ├── FindingTracker.add_confirmed_candidate (validated only)
         └── SensitiveIntelligenceReport
 ```
 
@@ -83,7 +84,7 @@ internal config, contact). Policies do not duplicate JWT/PEM/AWS/GitHub/entropy 
 | `context_window.py` | Bounded expandable evidence windows beyond legacy ±30/±40 (SI-R3) |
 | `structural.py` | Lightweight brace-balanced object + nested property walker (not a full AST) |
 | `classification/` | IP/hostname classifiers (SI-R2) |
-| `correlator.py` | Legacy regex helper + export of `CandidateCorrelator` |
+| `candidates/correlation.py` | Production `CandidateCorrelator` (SI-R5) |
 | `registry.py` | Pluggable detector registration |
 | `engine.py` | Orchestration |
 | `tracker.py` | Deduplicate confirmed findings only |
@@ -186,9 +187,27 @@ Every confirmed SI finding includes:
 - Artifact secret references no longer export raw payloads via `metadata.value` or evidence snippets.
 - Limitations: non-secret categories (config/developer/contact) may still show plaintext values by design; redaction is not a substitute for access control on report files.
 
-### Legacy `FindingTracker.add_match`
+### Legacy `FindingTracker.add_match` (quarantined)
 
-Deprecated production bypass. Callers must pass `allow_unvalidated_legacy=True` (tests/compatibility only). Without the flag, `add_match` raises `RuntimeError`. Records created this way are labeled `validation_status=unvalidated`.
+Deprecated production bypass retained for controlled compatibility tests only.
+Callers must pass `allow_unvalidated_legacy=True`. Without the flag, `add_match`
+raises `RuntimeError`. Records created this way are labeled
+`validation_status=unvalidated` and never become SI-confirmed findings.
+`SensitiveIntelligenceEngine` does not call this API.
+
+### SI-R8 legacy cleanup
+
+Removed (unused; never default-registered / never production-imported):
+
+| Removed | Replacement |
+|---|---|
+| `detectors/secrets.py` (`SecretDetector`) | `secrets-rule-engine` (`RuleEngineDetector`) |
+| `detectors/credentials.py` (`CredentialDetector`) | `credentials-rule-engine` |
+| `detectors/comments.py` (`CommentDetector`) | `developer-artifacts-rule-engine` |
+| `correlator.py` (`correlate_credential_pairs` + re-export) | `candidates.correlation.CandidateCorrelator` |
+
+Production import-path guarantees are asserted in
+`tests/test_sensitive_legacy_cleanup.py`.
 
 ### Infrastructure classification (SI-R2)
 
@@ -398,7 +417,8 @@ The fingerprint command shows security-relevant findings only (secrets, credenti
 
 | Test file | Coverage |
 |-----------|----------|
-| `tests/test_sensitive_intelligence.py` | Core detectors, engine, export |
+| `tests/test_sensitive_intelligence.py` | Rule-engine detectors, tracker dedupe, engine, export (SI-R8 migrated) |
+| `tests/test_sensitive_legacy_cleanup.py` | SI-R8 production path isolation / removed legacy modules |
 | `tests/test_sensitive_rule_engine.py` | Rule engine, validators, JS intel, correlation |
 | `tests/test_sensitive_candidate_validation.py` | Candidate spine confirmation / rejection |
 | `tests/test_sensitive_context_value_analysis.py` | Context and value analyzers |

@@ -232,25 +232,27 @@ Priority order: correctness → FP reduction without FN increase → coverage �
 
 ## Phase SI-R8 — Maintainability and Legacy Cleanup
 
+**Status:** **Implemented** on `feature/sensitive-intelligence-si-r8`.
+
 **Objective:** Remove or clearly quarantine dead paths.
 
 **Problems addressed:** Legacy detectors, legacy correlator, dual docs drift.
 
-**Affected modules:** `detectors/secrets.py`, `credentials.py`, `comments.py`, `correlator.py`, tests that only cover legacy detectors.
+**Affected modules (as shipped):** removed `detectors/secrets.py`, `detectors/credentials.py`, `detectors/comments.py`, `correlator.py`; migrated `tests/test_sensitive_intelligence.py`; added `tests/test_sensitive_legacy_cleanup.py`.
 
-**Architectural changes:** Mark legacy test module as legacy; migrate assertions to rule-engine detectors; delete or `deprecated` gate unused APIs.
+**Architectural changes:**
+- Deleted unused legacy `SecretDetector` / `CredentialDetector` / `CommentDetector` (never registered in `default_detectors()`).
+- Deleted unused `correlator.py` (`correlate_credential_pairs` + re-export shim). Production correlation remains `candidates.correlation.CandidateCorrelator` only.
+- Migrated basic SI unit tests to `RuleEngineDetector` / confirmed-candidate tracker path.
+- Retained deprecated `FindingTracker.add_match(..., allow_unvalidated_legacy=True)` as an explicit quarantine (cannot bypass validation without the flag; not used by engine/CLI).
 
-**Required tests:** Migrated coverage still green.
+**Required tests:** Migrated coverage + production import-path isolation tests green.
 
-**Acceptance criteria:** Default path only; legacy not imported by production.
+**Acceptance criteria:** Default path only; legacy modules not importable; legacy detector IDs not registered — **met**.
 
-**Regression risks:** Test-only behavioral drift.
+**Regression risks:** Test-only behavioral drift — mitigated by migrating assertions to rule-engine detectors.
 
-**Dependencies:** None strict.
-
-**Deliverables:** Cleanup PR + doc updates.
-
-**Complexity:** Low–Medium.
+**Deliverables:** Cleanup branch + doc updates.
 
 ---
 
