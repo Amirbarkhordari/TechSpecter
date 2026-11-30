@@ -457,6 +457,16 @@ def sensitive_intelligence_command(
         str | None,
         typer.Option("--output", help="Write JSON report to this file when --json is set."),
     ] = None,
+    enable_dataflow_light: Annotated[
+        bool,
+        typer.Option(
+            "--enable-dataflow-light",
+            help=(
+                "Enable experimental SI-R6 bounded local alias/concat secret recovery "
+                "(default: off)."
+            ),
+        ),
+    ] = False,
 ) -> None:
     """Analyze discovered assets for sensitive data and secrets."""
     try:
@@ -465,6 +475,7 @@ def sensitive_intelligence_command(
                 collect_metadata=True,
                 collect_asset_inventory=True,
                 collect_sensitive_intelligence=True,
+                enable_dataflow_light=enable_dataflow_light,
             ),
         )
         result = asyncio.run(pipeline.run(url))

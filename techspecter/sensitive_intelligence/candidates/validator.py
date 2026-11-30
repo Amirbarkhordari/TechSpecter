@@ -169,6 +169,7 @@ class SensitiveCandidateValidator:
     ) -> SensitiveCandidate:
         """Build, analyze, and gate a single detector match."""
         candidate = build_candidate(match, detector_id=detector_id, source=source)
+        _stamp_dataflow_evidence(candidate, detector_id=detector_id, match=match)
         return self.validate(candidate)
 
     def validate(self, candidate: SensitiveCandidate) -> SensitiveCandidate:
@@ -725,6 +726,22 @@ class SensitiveCandidateValidator:
         ]
         candidate.value_strength = ValueStrength.REALISTIC
         candidate.validation_state = ValidationState.CONFIRMED
+
+
+def _stamp_dataflow_evidence(
+    candidate: SensitiveCandidate,
+    *,
+    detector_id: str,
+    match: DetectorMatch,
+) -> None:
+    """Mark SI-R6 recoveries as dataflow-derived (weaker alone than direct literals)."""
+    if detector_id != "dataflow-light-secret-detector":
+        return
+    pattern = match.matched_pattern or ""
+    if "local_alias_concat" in pattern:
+        _add_positive(candidate, PositiveEvidence.LOCAL_ALIAS_CONCAT)
+    else:
+        _add_positive(candidate, PositiveEvidence.LOCAL_LITERAL_ALIAS)
 
 
 def _add_negative(candidate: SensitiveCandidate, signal: NegativeEvidence) -> None:

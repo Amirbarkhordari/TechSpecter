@@ -4,7 +4,7 @@
 |---|---|
 | Based on audit | [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) |
 | Date | 2026-11-29 |
-| Status | SI-R1…SI-R5 implemented on `feature/sensitive-intelligence-si-r5` (2026-11-30); later phases remain proposed |
+| Status | SI-R1…SI-R6 implemented on `feature/sensitive-intelligence-si-r6` (2026-11-30); SI-R6 experimental/default-off; later phases remain proposed |
 
 Priority order: correctness → FP reduction without FN increase → coverage → context/value intelligence → correlation → provenance/reporting → performance → maintainability.
 
@@ -168,23 +168,31 @@ Priority order: correctness → FP reduction without FN increase → coverage �
 
 ## Phase SI-R6 — Dataflow-Light Secret Recovery (Optional)
 
+**Status: Implemented (experimental, default off)** on `feature/sensitive-intelligence-si-r6` (2026-11-30).
+
 **Objective:** Recover secrets assigned through simple intermediate variables / concatenations.
 
-**Problems addressed:** `const x = "..."; password = x`; `"sk_" + "live_..."`.
+**Problems addressed:** `const x = "..."; password = x`; alias+literal concat beyond SI-R4 pure-literal joins.
 
-**Affected modules:** New lightweight analysis helper; validator integration.
+**Affected modules (as shipped):** `dataflow_light.py`, `detectors/dataflow_secrets.py`, `engine.py` (`enable_dataflow_light`), `crawler/discovery.py` / CLI `--enable-dataflow-light`, `candidates/models.py` (`LOCAL_LITERAL_ALIAS` / `LOCAL_ALIAS_CONCAT`), `candidates/validator.py`, `candidates/severity.py`, `tests/test_sensitive_dataflow_light.py`.
 
-**Architectural changes:** Conservative local dataflow (same function/scope window); mark evidence as weaker unless corroborated.
+**Architectural changes (as shipped):**
+- Feature flag default **false**; detector registered only when enabled.
+- Same-function / block-local `const`/`let`/`var` literal aliases; alias+literal concat; known-shape gate.
+- Pure literal `"a"+"b"` left to SI-R4 (no duplicate recoveries).
+- Reassignment / ambiguous redefinition / use-before-decl / cycles / `process.env` / `import.meta.env` / `window.*` rejected.
+- Bounds: asset 500k chars, 200 decls/scope, alias depth 4, 4 concat fragments, 512 combined chars, 16 nesting, 100 recoveries.
+- Evidence weaker alone; validation spine mandatory; no CRITICAL from dataflow-only without corroboration.
 
-**Required tests:** M2/M7 scenarios; ensure runtime references still rejected.
+**Required tests:** `tests/test_sensitive_dataflow_light.py` (flag, M7 alias, M2 incomplete concat, runtime rejection).
 
-**Acceptance criteria:** Simple local aliases detected; no confirm for `process.env` aliases.
+**Acceptance criteria:** Simple local aliases detected when enabled; no confirm for `process.env` aliases; disabled mode preserves SI-R4.
 
-**Regression risks:** High FN/FP tradeoff — keep behind quality gate.
+**Regression risks:** High FN/FP tradeoff — kept behind flag + quality gate.
 
-**Dependencies:** SI-R3.
+**Dependencies:** SI-R3, SI-R4 known shapes / concat.
 
-**Deliverables:** Experimental analyzer + flag + tests.
+**Deliverables:** Experimental analyzer + flag + tests + docs.
 
 **Complexity:** High.
 

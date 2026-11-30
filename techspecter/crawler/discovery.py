@@ -57,7 +57,10 @@ def build_default_asset_pipeline(settings: Settings) -> AssetDiscoveryPipeline:
         An ``AssetDiscoveryPipeline`` honoring downloader concurrency and
         response-size limits from *settings*.
     """
-    from techspecter.asset_discovery.pipeline import AssetDiscoveryPipeline, AssetDiscoveryPipelineConfig
+    from techspecter.asset_discovery.pipeline import (
+        AssetDiscoveryPipeline,
+        AssetDiscoveryPipelineConfig,
+    )
 
     return AssetDiscoveryPipeline(
         config=AssetDiscoveryPipelineConfig(
@@ -76,6 +79,7 @@ class DiscoveryPipelineConfig:
         collect_metadata: Whether to collect passive metadata and well-known resources.
         collect_asset_inventory: Whether to build passive asset inventory (Phase 7.1).
         collect_sensitive_intelligence: Whether to analyze assets for sensitive data (Phase 7.3).
+        enable_dataflow_light: Whether to enable experimental SI-R6 local dataflow recovery.
         javascript_pipeline: JavaScript v2 pipeline configuration.
     """
 
@@ -83,6 +87,7 @@ class DiscoveryPipelineConfig:
     collect_metadata: bool = False
     collect_asset_inventory: bool = True
     collect_sensitive_intelligence: bool = True
+    enable_dataflow_light: bool = False
     javascript_pipeline: JavaScriptPipelineConfig | None = None
 
 
@@ -205,7 +210,9 @@ class DiscoveryPipeline:
                 from techspecter.asset_discovery.pipeline import AssetDiscoveryPipeline
                 from techspecter.javascript.index.javascript_index import JavaScriptIndex
 
-                asset_pipeline = self._asset_pipeline or build_default_asset_pipeline(self._settings)
+                asset_pipeline = self._asset_pipeline or build_default_asset_pipeline(
+                    self._settings
+                )
                 pre_downloaded: frozenset[str] = frozenset()
                 if isinstance(pipeline_result.index, JavaScriptIndex):
                     from techspecter.asset_discovery.inventory import inventory_key
@@ -242,7 +249,9 @@ class DiscoveryPipeline:
             if self._config.collect_sensitive_intelligence:
                 from techspecter.sensitive_intelligence.engine import SensitiveIntelligenceEngine
 
-                sensitive_report = SensitiveIntelligenceEngine().build(result)
+                sensitive_report = SensitiveIntelligenceEngine(
+                    enable_dataflow_light=self._config.enable_dataflow_light,
+                ).build(result)
                 result = result.model_copy(update={"sensitive_intelligence": sensitive_report})
 
             logger.info(

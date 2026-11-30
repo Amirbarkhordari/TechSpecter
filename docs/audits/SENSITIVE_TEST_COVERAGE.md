@@ -21,6 +21,7 @@ Related: [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) · [
 | `tests/test_sensitive_context_value_analysis.py` | Placeholders, runtime, context kinds | ~45 (parametrized) | Unit / regression |
 | `tests/test_sensitive_correlation_policies.py` | Five correlation types + policies + severity | 10 | Unit / regression |
 | `tests/test_sensitive_correlation_expansion.py` | SI-R5 cross-asset / object / source-map correlation | ~25 | Unit / regression |
+| `tests/test_sensitive_dataflow_light.py` | SI-R6 experimental dataflow-light (flag, alias, concat) | ~33 | Unit / regression |
 | `tests/test_sensitive_final_regression.py` | FP/TP corpus, correlation matrix, provenance, NODE_ENV | ~68 (parametrized) | Regression |
 | `tests/test_generic_sensitive_evidence_contracts.py` | Metadata vs value contracts | 20 | Contract / regression |
 | `tests/test_sensitive_extractor.py` | Artifact extractor secrets/build/debug | 2 | Unit (parallel path) |
@@ -134,12 +135,12 @@ Also related (not in the 193 count above, but SI-adjacent): fingerprint CLI disp
 | ID | Scenario | Why |
 |---|---|---|
 | M1 | Secret in template literal `` `sk_live_${x}` `` vs static | **SI-R3 covered** — `test_m1_*` in `test_sensitive_context_intelligence.py` |
-| M2 | Concatenated string secret `"sk_" + "live_..."` | **SI-R3 covered** — concatenation must not invent confirmed secrets (`test_m2_*`) |
+| M2 | Concatenated string secret `"sk_" + "live_..."` | **SI-R4 + SI-R6** — incomplete joins rejected (`test_m2_*`, `test_m2_incomplete_concat_still_not_confirmed_with_flag`); complete known-shape literal concat via SI-R4 |
 | M3 | Unicode / `\uXXXX` escaped secret | Decoding gap |
 | M4 | Secret only in source-map original content with bundle duplicate | **Partial SI-R5** — provenance links + tracker merge when both collected |
 | M5 | Cross-file username + password (adjacent assets) | **SI-R5 covered** — same exact target scope only (`test_cross_asset_username_password_same_target`) |
 | M6 | Custom API key prefix unknown to catalog | **Partial SI-R4** — documented prefixes added; unknown custom prefixes still rely on entropy/`generic-api-key` |
-| M7 | Intermediate variable assignment `const x = "secret"; password = x` | No dataflow |
+| M7 | Intermediate variable assignment `const x = "secret"; password = x` | **SI-R6 covered (flag on)** — `test_m7_intermediate_variable_alias_when_enabled` / local alias suite in `test_sensitive_dataflow_light.py` |
 | M8 | SI engine vs SecretPatternAnalyzer disagreement on same content | Dual-path consistency |
 | M9 | Large minified single-line file (performance + line numbers) | **SI-R3 covered** — `test_m9_large_minified_single_line_preserves_line_provenance` |
 | M10 | Basic Auth / internal endpoint triage correctness vs severity | Real-world classification |

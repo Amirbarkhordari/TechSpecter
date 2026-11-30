@@ -13,6 +13,9 @@ from techspecter.sensitive_intelligence.candidates.correlation import CandidateC
 from techspecter.sensitive_intelligence.candidates.models import ValidationState
 from techspecter.sensitive_intelligence.candidates.severity import calibrate_candidate
 from techspecter.sensitive_intelligence.candidates.validator import SensitiveCandidateValidator
+from techspecter.sensitive_intelligence.detectors.dataflow_secrets import (
+    DataflowLightSecretDetector,
+)
 from techspecter.sensitive_intelligence.javascript_intel import extract_javascript_config_snippets
 from techspecter.sensitive_intelligence.models import (
     FindingCategory,
@@ -34,6 +37,8 @@ from techspecter.sensitive_intelligence.tracker import FindingTracker
 
 logger = logging.getLogger(__name__)
 
+_DATAFLOW_DETECTOR_ID = "dataflow-light-secret-detector"
+
 
 @dataclass(slots=True)
 class SensitiveIntelligenceEngine:
@@ -42,6 +47,14 @@ class SensitiveIntelligenceEngine:
     registry: DetectorRegistry = field(default_factory=DetectorRegistry)
     validator: SensitiveCandidateValidator = field(default_factory=SensitiveCandidateValidator)
     correlator: CandidateCorrelator = field(default_factory=CandidateCorrelator)
+    # SI-R6 experimental: bounded local alias / alias-concat recovery (default off).
+    enable_dataflow_light: bool = False
+
+    def __post_init__(self) -> None:
+        if self.enable_dataflow_light:
+            existing = {item.detector_id for item in self.registry.all()}
+            if _DATAFLOW_DETECTOR_ID not in existing:
+                self.registry.register(DataflowLightSecretDetector())
 
     def build(self, discovery: DiscoveryResult) -> SensitiveIntelligenceReport:
         """Run detectors, validate candidates, correlate, calibrate, and confirm."""

@@ -297,7 +297,30 @@ SI-R5 extends `CandidateCorrelator` beyond same-asset ±8-line proximity. **Corr
 
 **Tests:** `tests/test_sensitive_correlation_expansion.py` (plus existing correlation/policy suites).
 
-**Deferred to later phases:** unrestricted dataflow (SI-R6), multi-hop object graphs / cross-session correlation (SI-R7+), inventing provenance without map metadata.
+**Deferred to later phases:** multi-hop object graphs / cross-session correlation (SI-R7+), inventing provenance without map metadata.
+
+### Dataflow-light recovery (SI-R6, experimental)
+
+SI-R6 is **optional and default-off**. Enable via:
+
+- `SensitiveIntelligenceEngine(enable_dataflow_light=True)`
+- `DiscoveryPipelineConfig(enable_dataflow_light=True)`
+- CLI: `techspecter sensitive-intelligence URL --enable-dataflow-light`
+
+When enabled, `DataflowLightSecretDetector` resolves only unambiguous **same-function / same-block** literal aliases and alias+literal concatenations that match `known_shapes`. Pure `"a"+"b"` joins remain SI-R4-only (no duplicate recoveries).
+
+| Supported | Rejected |
+|---|---|
+| `const x = "SG.…"; const token = x` | `process.env` / `import.meta.env` / `window.*` |
+| `const p = "SG."; const t = p + "…"` | Function calls, templates, unresolved ids |
+| `const` / `let` block scope; `var` function scope (approx.) | Cross-function / cross-asset aliases |
+| | Reassignment, ambiguous redefs, cycles, use-before-decl |
+
+Evidence: `LOCAL_LITERAL_ALIAS` / `LOCAL_ALIAS_CONCAT` (weaker alone). Candidate validation remains mandatory. Bounds documented in `dataflow_light.py`.
+
+**Tests:** `tests/test_sensitive_dataflow_light.py` (M7 alias; M2 incomplete concat still rejected).
+
+**Deferred:** full JS scope/AST, interprocedural/dataflow across modules (SI-R7/R8 cleanup).
 
 ## Validation
 

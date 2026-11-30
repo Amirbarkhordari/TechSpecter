@@ -9,7 +9,7 @@
 | Document purpose | Canonical engineering reference for architecture, engines, history, testing, CLI, and operational behavior |
 | Last updated | 2026-11-30 |
 | Documentation version | 1.2.0 |
-| Current project status | **v1.0.0-rc1** (release candidate); SI-R5 cross-asset correlation on `feature/sensitive-intelligence-si-r5` (verify with `git rev-parse HEAD`) |
+| Current project status | **v1.0.0-rc1** (release candidate); SI-R6 experimental dataflow-light on `feature/sensitive-intelligence-si-r6` (verify with `git rev-parse HEAD`) |
 | Source of truth | This document is the living engineering source of truth. Topic docs under `docs/` remain useful deep-dives. `README.md` remains the public-facing introduction. Implementation in `techspecter/` always supersedes outdated prose. Deep subsystem audits live under `docs/audits/` and are referenced below — they do not replace this document. |
 
 ---
@@ -969,7 +969,9 @@ Use the 2026-11-29 audit set under `docs/audits/` as the verified implementation
 
 **SI-R4 (Detection Coverage Expansion) is implemented** on `feature/sensitive-intelligence-si-r4`: justified provider formats (SendGrid/Shopify/npm/HF/DigitalOcean + Stripe rk_/whsec_, OpenAI sk-proj-, Slack xoxe-, AWS ASIA), bounded encoded-secret decode, conservative same-expression concat, entropy UUID/hash exclusions, and corpus in `tests/test_sensitive_detection_coverage.py`. Candidate validation remains mandatory.
 
-**SI-R5 (Correlation Across Assets and Structures) is implemented** on `feature/sensitive-intelligence-si-r5`: exact target-scope cross-asset pairing, same-object structural correlation (SI-R3 spans), source-map provenance links, deterministic correlation IDs, and corpus in `tests/test_sensitive_correlation_expansion.py`. Correlation remains evidence enrichment — never a substitute for candidate validation. See `docs/SENSITIVE_INTELLIGENCE.md` and `docs/audits/SENSITIVE_INTELLIGENCE_ROADMAP.md`. Later roadmap phases remain proposed only.
+**SI-R5 (Correlation Across Assets and Structures) is implemented** on `feature/sensitive-intelligence-si-r5`: exact target-scope cross-asset pairing, same-object structural correlation (SI-R3 spans), source-map provenance links, deterministic correlation IDs, and corpus in `tests/test_sensitive_correlation_expansion.py`. Correlation remains evidence enrichment — never a substitute for candidate validation.
+
+**SI-R6 (Dataflow-Light Secret Recovery) is implemented (experimental, default off)** on `feature/sensitive-intelligence-si-r6`: bounded same-function literal alias / alias-concat recovery behind `enable_dataflow_light` / `--enable-dataflow-light`, known-shape gate, runtime/`process.env` rejection, and corpus in `tests/test_sensitive_dataflow_light.py`. See `docs/SENSITIVE_INTELLIGENCE.md` and `docs/audits/SENSITIVE_INTELLIGENCE_ROADMAP.md`. Later roadmap phases remain proposed only.
 
 ---
 

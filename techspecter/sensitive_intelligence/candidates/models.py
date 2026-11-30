@@ -72,6 +72,9 @@ class PositiveEvidence(StrEnum):
     MULTI_SIGNAL_CORROBORATION = "multi_signal_corroboration"
     NESTED_OBJECT_PROPERTY = "nested_object_property"
     STRUCTURAL_ASSIGNMENT = "structural_assignment"
+    # SI-R6: recovered via bounded local alias / alias-concat (weaker alone).
+    LOCAL_LITERAL_ALIAS = "local_literal_alias"
+    LOCAL_ALIAS_CONCAT = "local_alias_concat"
 
 
 class NegativeEvidence(StrEnum):
