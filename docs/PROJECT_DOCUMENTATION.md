@@ -8,9 +8,9 @@
 | Repository | https://github.com/Amirbarkhordari/TechSpecter |
 | Document purpose | Canonical engineering reference for architecture, engines, history, testing, CLI, and operational behavior |
 | Last updated | 2026-11-29 |
-| Documentation version | 1.0.0 |
-| Current project status | **v1.0.0-rc1** (release candidate); HEAD `e132961` on `main` |
-| Source of truth | This document is the living engineering source of truth. Topic docs under `docs/` remain useful deep-dives. `README.md` remains the public-facing introduction. Implementation in `techspecter/` always supersedes outdated prose. |
+| Documentation version | 1.1.0 |
+| Current project status | **v1.0.0-rc1** (release candidate); HEAD `e1c422a` on `main` (verify with `git rev-parse HEAD`) |
+| Source of truth | This document is the living engineering source of truth. Topic docs under `docs/` remain useful deep-dives. `README.md` remains the public-facing introduction. Implementation in `techspecter/` always supersedes outdated prose. Deep subsystem audits live under `docs/audits/` and are referenced below — they do not replace this document. |
 
 ---
 
@@ -952,6 +952,14 @@ Non-goals remain: active scanning, exploitation, brute force, telemetry.
 | `docs/CONFIGURATION.md` | Config layers |
 | `docs/PLUGIN_SDK.md` / `DEVELOPER.md` | Extensibility |
 | `ROADMAP.md` / `CHANGELOG.md` / `SECURITY.md` | Product status / history / security process |
+| `docs/audits/SENSITIVE_INTELLIGENCE_AUDIT.md` | **Comprehensive SI engine audit** (architecture, FP/FN, evidence, reporting) |
+| `docs/audits/SENSITIVE_DETECTOR_INVENTORY.md` | Complete SI detector/rule/plugin inventory |
+| `docs/audits/SENSITIVE_TEST_COVERAGE.md` | SI test coverage matrix + verified run results |
+| `docs/audits/SENSITIVE_INTELLIGENCE_ROADMAP.md` | Proposed SI improvement phases (not implemented) |
+
+### 13.1 Sensitive intelligence audit pointer
+
+For the next SI improvement cycle, use the 2026-11-29 audit set under `docs/audits/` as the verified implementation blueprint. It documents the candidate validation spine, dual analysis path (SI engine vs artifact analyzers), correlation limits, reporting field gaps, and prioritized roadmap phases **SI-R1…SI-R8**. Do not treat roadmap items as completed features until implemented and reflected here.
 
 ---
 
@@ -965,8 +973,11 @@ Non-goals remain: active scanning, exploitation, brute force, telemetry.
 | CLI commands | `cli.py` `@app.command` registrations |
 | Milestone SHAs | `git log` / `git show` on `main` |
 | Signature count | 66 JSON fingerprints excluding `schema.json` |
-| Test results | Executed 2026-11-29 — 1003 passed |
+| Test results | Executed 2026-11-29 — 1003 passed (full suite); SI subset re-run 2026-11-29 — 193 passed |
 | Lint/type | Executed 2026-11-29 — failures documented honestly |
+| SI audit docs | Added 2026-11-29 under `docs/audits/` |
+
+**Document inconsistency note (verified 2026-11-29):** An earlier revision of this file listed HEAD `e132961`; current `main` includes later commits (including PR #7 merge and this documentation). Always prefer `git rev-parse HEAD`.
 
 **Unverified / unknown:** GitHub Releases UI content beyond “no releases” observation from audit notes; macOS runtime beyond “expected to work”; PyPI package absence assumed from project RC messaging (not re-queried against live PyPI in this documentation pass).
 

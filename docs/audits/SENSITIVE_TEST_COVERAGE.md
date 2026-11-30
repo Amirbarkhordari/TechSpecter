@@ -1,0 +1,158 @@
+# Sensitive Intelligence Test Coverage Matrix
+
+| Field | Value |
+|---|---|
+| Audit date | 2026-11-29 |
+| Environment | Windows; Python 3.12.10 |
+| Command | `pytest` on 11 sensitive-related modules |
+| Result | **193 passed** in ~3.95s (exit 0) |
+
+Related: [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) · [SENSITIVE_DETECTOR_INVENTORY.md](SENSITIVE_DETECTOR_INVENTORY.md)
+
+---
+
+## 1. Test Inventory by File
+
+| File | Role | Approx. tests | Kind |
+|---|---|---|---|
+| `tests/test_sensitive_intelligence.py` | Legacy detectors + tracker + engine basics | 9 | Unit / light integration |
+| `tests/test_sensitive_rule_engine.py` | Catalog validators, rules, JS intel, categories | 10 | Unit |
+| `tests/test_sensitive_candidate_validation.py` | Candidate spine confirmation boundary | 9 | Unit / regression |
+| `tests/test_sensitive_context_value_analysis.py` | Placeholders, runtime, context kinds | ~45 (parametrized) | Unit / regression |
+| `tests/test_sensitive_correlation_policies.py` | Five correlation types + policies + severity | 10 | Unit / regression |
+| `tests/test_sensitive_final_regression.py` | FP/TP corpus, correlation matrix, provenance, NODE_ENV | ~68 (parametrized) | Regression |
+| `tests/test_generic_sensitive_evidence_contracts.py` | Metadata vs value contracts | 20 | Contract / regression |
+| `tests/test_sensitive_extractor.py` | Artifact extractor secrets/build/debug | 2 | Unit (parallel path) |
+| `tests/test_sensitive_analyzers.py` | Artifact sensitive analyzers | 15 | Unit (parallel path) |
+| `tests/test_sensitive_analysis_integration.py` | Analysis pipeline sensitive sections | 3 | Integration (parallel path) |
+| `tests/test_sensitive_cli.py` | `sensitive` CLI | 2 | Integration |
+| `tests/sensitive_fixtures.py` | Fixtures for artifact analyzers | — | Fixture |
+
+**Total collected for this audit set: 193.**
+
+Also related (not in the 193 count above, but SI-adjacent): fingerprint CLI display tests may filter sensitive findings (`test_fingerprint_cli*.py`) — verify separately when changing CLI filtering.
+
+---
+
+## 2. Coverage by Capability Group
+
+### Detectors / rules
+
+| Capability | Covered? | Key tests |
+|---|---|---|
+| AWS / JWT / PEM / GitHub validators | Yes | `test_validators_*`, TP corpus, contracts |
+| Secrets catalog rules | Partial–strong | Rule engine + final TP |
+| Credentials field + URI rules | Yes | Rule engine, correlation, contracts |
+| Sensitive configuration | Yes | Rule engine, `internal-hostname`, NODE_ENV noise |
+| Developer artifacts | Partial | Rule engine detects comments; limited FP corpus for comment volume |
+| Entropy detector | Indirect | Via high-entropy / generic paths in validation suites |
+| Contact detectors | Yes | Candidate-only + reporting exclusion |
+| Legacy Secret/Credential/Comment | Yes but **non-production** | `test_sensitive_intelligence.py` |
+
+### Candidate validation / context / value / evidence
+
+| Capability | Covered? | Key tests |
+|---|---|---|
+| Placeholder rejection | Strong | Context analysis + final FP corpus |
+| Runtime / self / form rejection | Strong | Same |
+| Documentation / fixture rejection | Strong | Same |
+| Realistic / structured confirmation | Strong | Candidate validation + contracts |
+| Metadata-as-value rejection | Strong | `test_generic_sensitive_evidence_contracts.py` |
+| Positive/negative evidence application | Strong | Context/value/correlation suites |
+
+### Correlation
+
+| Type | Covered? | Key tests |
+|---|---|---|
+| USERNAME_PASSWORD_PAIR | Yes | `test_strong_username_password_correlation_confirms`, final matrix |
+| CLIENT_ID_SECRET_PAIR | Yes | Correlation policies + matrix |
+| AWS_ACCESS_KEY_SECRET_PAIR | Yes | Same |
+| TOKEN_AUTHORIZATION_PAIR | Yes | Same |
+| DATABASE_CREDENTIAL_SET | Yes | Same |
+| Cross-asset correlation | **No** | Not implemented — no tests expected |
+| Source-map original ↔ bundle correlation | **No** | Missing |
+
+### Severity / confidence / quality gates
+
+| Capability | Covered? | Key tests |
+|---|---|---|
+| Weak pairs not CRITICAL | Yes | `test_severity_calibration_no_critical_for_weak_pairs`, matrix |
+| Policy family differences | Yes | `test_detector_policies_differ_by_family` |
+| Confidence level mapping | Yes | `test_confidence_level_mapping` |
+
+### Deduplication / reporting / provenance
+
+| Capability | Covered? | Key tests |
+|---|---|---|
+| Tracker dedupe | Yes | Candidate validation + final regression |
+| Provenance chain | Yes | `test_confirmed_finding_keeps_full_provenance_chain` |
+| Contact exclusion from export/CLI | Yes | Final reporting test |
+| JSON roundtrip counts | Yes | `test_json_report_roundtrip_preserves_counts` |
+| Export field completeness (description/evidence enums) | **Weak / missing** | No test asserting positive/negative evidence in exports |
+
+### JavaScript-specific
+
+| Capability | Covered? | Key tests |
+|---|---|---|
+| `__NEXT_DATA__` extraction | Yes | `test_javascript_intel_extracts_next_data` |
+| `process.env` / env config | Partial | Final regression env assignments |
+| Minified bundle behavior | **Weak** | Real-world local `_validation_p5` only (untracked) |
+| Source-map content scanning | Indirect | MAP category collected; limited dedicated tests |
+| Template literals / concatenation | **Missing** | Recommend future scenarios |
+| Module exports / CommonJS secrets | **Missing** | Recommend future scenarios |
+
+### Parallel artifact path
+
+| Capability | Covered? | Key tests |
+|---|---|---|
+| Extractor / analyzers / pipeline / CLI | Yes | extractor, analyzers, integration, sensitive CLI |
+| Equivalence with SI engine | **Missing** | No cross-path consistency tests |
+
+---
+
+## 3. False-Positive Regression Mapping
+
+| Issue class | Fixed in tests? | Representative tests |
+|---|---|---|
+| Empty / null / undefined assignments | Yes | Final FP corpus |
+| Placeholder / instructional tokens | Yes | Placeholders + FP corpus |
+| Runtime / env / getter references | Yes | Runtime tests + FP corpus |
+| Form / HTML password attributes | Yes | Same |
+| Documentation / mock / fixture prefixes | Yes | Same |
+| Contact/UUID noise as secrets | Yes | FP corpus + reporting |
+| Framework NODE_ENV string noise | Yes | `test_framework_node_env_noise_is_not_environment_config` |
+| Metadata / redaction labels as values | Yes | Evidence contracts |
+| Weak correlated pairs escalating to CRITICAL | Yes | Correlation matrix + severity tests |
+
+**Remaining risk:** novel placeholders, non-English instructional text, minified keys without recognizable names, public hostnames matching `internal-hostname` heuristics (observed as confirmed medium findings in local `_validation_p5` for `time_ir` / `hafezsecure` — classification correctness is **context-dependent**, not proven wrong).
+
+---
+
+## 4. Missing Regression Scenarios (Recommended)
+
+| ID | Scenario | Why |
+|---|---|---|
+| M1 | Secret in template literal `` `sk_live_${x}` `` vs static | Template negative may over-reject or under-detect |
+| M2 | Concatenated string secret `"sk_" + "live_..."` | Regex may miss |
+| M3 | Unicode / `\uXXXX` escaped secret | Decoding gap |
+| M4 | Secret only in source-map original content with bundle duplicate | Dedup + provenance |
+| M5 | Cross-file username + password (adjacent assets) | Correlation is same-asset only |
+| M6 | Custom API key prefix unknown to catalog | Coverage gap |
+| M7 | Intermediate variable assignment `const x = "secret"; password = x` | No dataflow |
+| M8 | SI engine vs SecretPatternAnalyzer disagreement on same content | Dual-path consistency |
+| M9 | Large minified single-line file (performance + line numbers) | Line provenance quality |
+| M10 | Basic Auth / internal endpoint triage correctness vs severity | Real-world classification |
+
+---
+
+## 5. Execution Record
+
+```
+Date: 2026-11-29 23:52:48 -05:00
+Python: 3.12.10
+Command: python -m pytest tests/test_sensitive_*.py tests/test_generic_sensitive_evidence_contracts.py -q --tb=no
+Result: 193 passed, 1 warning (pytest cache permission), ~3.95s
+Exit code: 0
+```
+
+Do not reuse these counts without re-running.

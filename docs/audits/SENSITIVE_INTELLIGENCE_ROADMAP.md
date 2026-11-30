@@ -1,0 +1,234 @@
+# Sensitive Intelligence Improvement Roadmap
+
+| Field | Value |
+|---|---|
+| Based on audit | [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) |
+| Date | 2026-11-29 |
+| Status | **Proposed only — not implemented** |
+
+Priority order: correctness → FP reduction without FN increase → coverage → context/value intelligence → correlation → provenance/reporting → performance → maintainability.
+
+---
+
+## Phase SI-R1 — Reporting Integrity and Dual-Path Clarity
+
+**Objective:** Ensure findings cannot leak raw secrets inappropriately and dual detection paths do not silently disagree.
+
+**Problems addressed:** Export drops description/recommendation; positive/negative evidence not reported; artifact analyzers bypass candidate spine; legacy `add_match` bypass exists.
+
+**Affected modules:** `sensitive_intelligence/report.py`, `reporting/models.py`, `tracker.py`, analysis artifact analyzers (contract documentation / optional adapter).
+
+**Architectural changes:**
+- Extend export models to carry safe explanation fields and evidence summaries (not raw secret plaintext beyond existing redaction policy).
+- Document dual-path as explicit: SI engine vs analysis artifact path; optionally route artifact secrets through candidate spine or mark them `unvalidated`.
+- Deprecate or guard `FindingTracker.add_match` for production callers.
+
+**Required tests:** Export field presence; redaction invariants; dual-path labeling; no plaintext secret in logs for SECRET category.
+
+**Acceptance criteria:** Confirmed SI findings export provenance + explanation; artifact path findings labeled; legacy bypass not reachable from CLI engines.
+
+**Regression risks:** CLI/JSON consumers expecting current schema; fingerprint CLI filters.
+
+**Dependencies:** None.
+
+**Deliverables:** Schema update, docs, regression tests.
+
+**Complexity:** Medium.
+
+---
+
+## Phase SI-R2 — False-Positive Hardening for Config Heuristics
+
+**Objective:** Reduce incorrect confirmation of internal-looking hostnames/IPs/endpoints without losing true internal exposures.
+
+**Problems addressed:** Real-world `_validation_p5` confirms `internal-hostname` / `internal-ip` at MEDIUM; public vs private classification heuristics are coarse.
+
+**Affected modules:** `rules/catalog.py` (config rules), `policies.py` (`internal-config`), possibly `validator.py`.
+
+**Architectural changes:** Stronger negative evidence for public suffixes, CDN/hosting domains, loopback/link-local nuance; require multi-signal corroboration for hostname confirmation.
+
+**Required tests:** Public hostname corpus must not confirm; private RFC1918 + `.internal` remain detectable (`test_internal_hostname_development_domain_remains_detectable` preserved).
+
+**Acceptance criteria:** Zero confirmed findings on agreed public-hostname fixtures; TP internal fixtures still confirm.
+
+**Regression risks:** Under-detection of staging hostnames.
+
+**Dependencies:** SI-R1 optional.
+
+**Deliverables:** Policy/rule updates + FP corpus expansion.
+
+**Complexity:** Medium.
+
+---
+
+## Phase SI-R3 — Context Intelligence Beyond ±30 Character Snippets
+
+**Objective:** Improve assignment/object-key understanding without claiming full AST initially.
+
+**Problems addressed:** Context uses detector evidence windows; nested objects, destructuring, intermediate variables missed; `javascript_intel` non-greedy `.*?` JSON extraction fragile on minified bundles.
+
+**Affected modules:** `detectors/base.py` (snippet window), `context.py`, `javascript_intel.py`, optionally lightweight tokenizer.
+
+**Architectural changes:**
+- Expand evidence window or pass surrounding line(s).
+- Improve config object extraction robustness for minified JS.
+- Optional structural extraction for object property pairs (still no mandatory full AST).
+
+**Required tests:** Nested object secrets; minified single-line assignments; `__NEXT_DATA__` large object.
+
+**Acceptance criteria:** Documented scenarios in M1/M2/M9 from coverage matrix pass.
+
+**Regression risks:** Performance on large assets; new FPs from wider context.
+
+**Dependencies:** SI-R2 recommended first for config FPs.
+
+**Deliverables:** Context extraction improvements + tests.
+
+**Complexity:** High.
+
+---
+
+## Phase SI-R4 — Detection Coverage Expansion (Catalog + Formats)
+
+**Objective:** Expand supported secret formats while keeping confirmation spine mandatory.
+
+**Problems addressed:** Custom prefixes, encoded forms, unfamiliar cloud tokens, split secrets.
+
+**Affected modules:** `rules/catalog.py`, `validators.py`, `entropy_secrets.py`, policies map.
+
+**Architectural changes:** Additive rules/validators; never confirm without spine; prefer provider-structured validators where possible.
+
+**Required tests:** Per new rule TP + placeholder/runtime FP pairs.
+
+**Acceptance criteria:** Each new rule has TP/FP tests; no CRITICAL from placeholders.
+
+**Regression risks:** Generic pattern overmatch.
+
+**Dependencies:** SI-R3 helpful but not required.
+
+**Deliverables:** Rule pack + tests.
+
+**Complexity:** Medium (per rule Low–Medium).
+
+---
+
+## Phase SI-R5 — Correlation Across Assets and Structures
+
+**Objective:** Correlate related credentials beyond same-asset ±8 lines.
+
+**Problems addressed:** Same-asset only; no object-property graph; no source-map original↔bundle linking.
+
+**Affected modules:** `candidates/correlation.py`, engine batching, optionally asset graph.
+
+**Architectural changes:**
+- Optional same-target cross-asset correlation with stricter confidence.
+- Object-literal property proximity (same brace block) as stronger signal than line distance alone.
+- Source-map duplicate suppression keyed by content hash already partially handled — add provenance link fields.
+
+**Required tests:** Cross-file user/pass; object block pairs; map/bundle duplicate merge.
+
+**Acceptance criteria:** Documented correlation types remain; new relationships tested; weak pairs still non-CRITICAL.
+
+**Regression risks:** Over-correlation escalating severity.
+
+**Dependencies:** SI-R1 (provenance fields), SI-R3.
+
+**Deliverables:** Correlator v2 + tests.
+
+**Complexity:** High.
+
+---
+
+## Phase SI-R6 — Dataflow-Light Secret Recovery (Optional)
+
+**Objective:** Recover secrets assigned through simple intermediate variables / concatenations.
+
+**Problems addressed:** `const x = "..."; password = x`; `"sk_" + "live_..."`.
+
+**Affected modules:** New lightweight analysis helper; validator integration.
+
+**Architectural changes:** Conservative local dataflow (same function/scope window); mark evidence as weaker unless corroborated.
+
+**Required tests:** M2/M7 scenarios; ensure runtime references still rejected.
+
+**Acceptance criteria:** Simple local aliases detected; no confirm for `process.env` aliases.
+
+**Regression risks:** High FN/FP tradeoff — keep behind quality gate.
+
+**Dependencies:** SI-R3.
+
+**Deliverables:** Experimental analyzer + flag + tests.
+
+**Complexity:** High.
+
+---
+
+## Phase SI-R7 — Performance and Scalability
+
+**Objective:** Bound cost of multi-detector full-content scans on large bundles.
+
+**Problems addressed:** Every detector scans every asset + JS snippets; O(detectors × content); correlation O(n²) within asset batch.
+
+**Affected modules:** `engine.py`, detectors, optional caching.
+
+**Architectural changes:** Shared match index / single-pass rule engine; snippet dedupe; size guards; optional parallel asset-level execution with deterministic merge.
+
+**Required tests:** Large fixture timing smoke (relative); correctness unchanged.
+
+**Acceptance criteria:** No detection regressions on 193-test suite; documented performance smoke.
+
+**Regression risks:** Race conditions if parallelized incorrectly.
+
+**Dependencies:** Prefer after SI-R4/R5 stabilize behavior.
+
+**Deliverables:** Engine optimizations + smoke benchmark harness.
+
+**Complexity:** Medium–High.
+
+---
+
+## Phase SI-R8 — Maintainability and Legacy Cleanup
+
+**Objective:** Remove or clearly quarantine dead paths.
+
+**Problems addressed:** Legacy detectors, legacy correlator, dual docs drift.
+
+**Affected modules:** `detectors/secrets.py`, `credentials.py`, `comments.py`, `correlator.py`, tests that only cover legacy detectors.
+
+**Architectural changes:** Mark legacy test module as legacy; migrate assertions to rule-engine detectors; delete or `deprecated` gate unused APIs.
+
+**Required tests:** Migrated coverage still green.
+
+**Acceptance criteria:** Default path only; legacy not imported by production.
+
+**Regression risks:** Test-only behavioral drift.
+
+**Dependencies:** None strict.
+
+**Deliverables:** Cleanup PR + doc updates.
+
+**Complexity:** Low–Medium.
+
+---
+
+## Suggested Sequencing
+
+```mermaid
+flowchart LR
+    R1[SI-R1 Reporting / dual-path] --> R2[SI-R2 Config FP hardening]
+    R2 --> R3[SI-R3 Context intelligence]
+    R3 --> R4[SI-R4 Coverage rules]
+    R3 --> R5[SI-R5 Correlation v2]
+    R5 --> R6[SI-R6 Light dataflow]
+    R4 --> R7[SI-R7 Performance]
+    R5 --> R7
+    R1 --> R8[SI-R8 Legacy cleanup]
+```
+
+---
+
+## Non-Goals for This Roadmap
+
+- Active validation of credentials against live services
+- Exploitation or authenticated testing
+- Replacing the candidate confirmation boundary with raw detector output
