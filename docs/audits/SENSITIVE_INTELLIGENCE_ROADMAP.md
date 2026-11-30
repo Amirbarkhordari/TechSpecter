@@ -4,7 +4,7 @@
 |---|---|
 | Based on audit | [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) |
 | Date | 2026-11-29 |
-| Status | SI-R1 implemented on branch `feature/sensitive-intelligence-si-r1` (2026-11-30); later phases remain proposed |
+| Status | SI-R1 + SI-R2 implemented on `feature/sensitive-intelligence-si-r2` (2026-11-30); later phases remain proposed |
 
 Priority order: correctness → FP reduction without FN increase → coverage → context/value intelligence → correlation → provenance/reporting → performance → maintainability.
 
@@ -42,23 +42,30 @@ Priority order: correctness → FP reduction without FN increase → coverage �
 
 ## Phase SI-R2 — False-Positive Hardening for Config Heuristics
 
+**Status: Implemented** on `feature/sensitive-intelligence-si-r2` (2026-11-30).
+
 **Objective:** Reduce incorrect confirmation of internal-looking hostnames/IPs/endpoints without losing true internal exposures.
 
 **Problems addressed:** Real-world `_validation_p5` confirms `internal-hostname` / `internal-ip` at MEDIUM; public vs private classification heuristics are coarse.
 
-**Affected modules:** `rules/catalog.py` (config rules), `policies.py` (`internal-config`), possibly `validator.py`.
+**Affected modules:** `classification/ip.py`, `classification/hostname.py`, `candidates/infrastructure.py`, `candidates/policies.py`, `candidates/validator.py`, `candidates/models.py` (evidence enums).
 
-**Architectural changes:** Stronger negative evidence for public suffixes, CDN/hosting domains, loopback/link-local nuance; require multi-signal corroboration for hostname confirmation.
+**Architectural changes (as shipped):**
+- Reusable IP classification via `ipaddress` (RFC1918, public, loopback, link-local, reserved/documentation/CGNAT).
+- Hostname classification (internal TLD, `.local`, CDN/hosting suffixes, public, single-label).
+- Multi-signal confirmation for `internal-ip` / `internal-hostname` / `staging-endpoint` / `db-host-field`.
+- CDN edge / public / documentation / fixture infrastructure references → `candidate_only` (not confirmed).
+- Severity ceiling remains MEDIUM; no weak-signal severity inflation.
 
-**Required tests:** Public hostname corpus must not confirm; private RFC1918 + `.internal` remain detectable (`test_internal_hostname_development_domain_remains_detectable` preserved).
+**Required tests:** `tests/test_sensitive_infrastructure_classification.py` corpus; private RFC1918 + `.internal` + `test_internal_hostname_development_domain_remains_detectable` preserved.
 
-**Acceptance criteria:** Zero confirmed findings on agreed public-hostname fixtures; TP internal fixtures still confirm.
+**Acceptance criteria:** Zero confirmed findings on agreed public-hostname/CDN/loopback fixtures; TP internal fixtures still confirm.
 
-**Regression risks:** Under-detection of staging hostnames.
+**Regression risks:** Under-detection of staging hostnames (mitigated: internal/local staging URLs still confirm).
 
-**Dependencies:** SI-R1 optional.
+**Dependencies:** SI-R1 (preserved).
 
-**Deliverables:** Policy/rule updates + FP corpus expansion.
+**Deliverables:** Classification helpers + policy/validator updates + FP corpus.
 
 **Complexity:** Medium.
 

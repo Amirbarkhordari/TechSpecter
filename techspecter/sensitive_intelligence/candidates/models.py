@@ -63,6 +63,10 @@ class PositiveEvidence(StrEnum):
     CORRELATION = "correlation"
     CONFIGURATION_ASSIGNMENT = "configuration_assignment"
     STRUCTURED_SECRET = "structured_secret"
+    PRIVATE_IP = "private_ip"
+    INTERNAL_HOSTNAME = "internal_hostname"
+    INFRASTRUCTURE_ASSIGNMENT = "infrastructure_assignment"
+    MULTI_SIGNAL_CORROBORATION = "multi_signal_corroboration"
 
 
 class NegativeEvidence(StrEnum):
@@ -84,6 +88,13 @@ class NegativeEvidence(StrEnum):
     METADATA_AS_VALUE = "metadata_as_value"
     MISSING_SOURCE_VALUE = "missing_source_value"
     CREDENTIAL_NAME_AS_VALUE = "credential_name_as_value"
+    PUBLIC_IP = "public_ip"
+    LOOPBACK_ADDRESS = "loopback_address"
+    LINK_LOCAL_ADDRESS = "link_local_address"
+    SPECIAL_PURPOSE_ADDRESS = "special_purpose_address"
+    PUBLIC_HOSTNAME = "public_hostname"
+    CDN_OR_HOSTING_CONTEXT = "cdn_or_hosting_context"
+    INSUFFICIENT_INFRASTRUCTURE_CONTEXT = "insufficient_infrastructure_context"
 
 
 class CorrelationType(StrEnum):

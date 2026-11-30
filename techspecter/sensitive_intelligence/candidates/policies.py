@@ -62,6 +62,26 @@ _PROVIDER_STRUCTURED = DetectorPolicy(
 _INTERNAL_CONFIG = DetectorPolicy(
     policy_id="internal-config",
     minimum_value_strength=None,
+    allow_candidate_only=True,
+    confidence_adjustment=0.0,
+    severity_ceiling=SeverityLevel.MEDIUM,
+    disqualifying_negatives=frozenset(
+        {
+            NegativeEvidence.EMPTY_VALUE,
+            NegativeEvidence.RUNTIME_REFERENCE,
+            NegativeEvidence.GENERATED_TEMPLATE,
+            NegativeEvidence.PLACEHOLDER_VALUE,
+            NegativeEvidence.CDN_OR_HOSTING_CONTEXT,
+            NegativeEvidence.LOOPBACK_ADDRESS,
+            NegativeEvidence.LINK_LOCAL_ADDRESS,
+            NegativeEvidence.SPECIAL_PURPOSE_ADDRESS,
+        },
+    ),
+)
+# Path/pattern-based config markers (not hostname/IP classification).
+_CONFIG_MARKER = DetectorPolicy(
+    policy_id="config-marker",
+    minimum_value_strength=None,
     allow_candidate_only=False,
     confidence_adjustment=0.0,
     severity_ceiling=SeverityLevel.MEDIUM,
@@ -70,6 +90,7 @@ _INTERNAL_CONFIG = DetectorPolicy(
             NegativeEvidence.EMPTY_VALUE,
             NegativeEvidence.RUNTIME_REFERENCE,
             NegativeEvidence.GENERATED_TEMPLATE,
+            NegativeEvidence.PLACEHOLDER_VALUE,
         },
     ),
 )
@@ -139,7 +160,13 @@ _RULE_POLICIES: dict[str, DetectorPolicy] = {
     "redis-uri": _PROVIDER_STRUCTURED,
     "internal-ip": _INTERNAL_CONFIG,
     "internal-hostname": _INTERNAL_CONFIG,
+    "staging-endpoint": _INTERNAL_CONFIG,
     "db-host-field": _INTERNAL_CONFIG,
+    "internal-api-endpoint": _CONFIG_MARKER,
+    "debug-endpoint": _CONFIG_MARKER,
+    "backup-endpoint": _CONFIG_MARKER,
+    "environment-config": _CONFIG_MARKER,
+    "feature-flag": _CONFIG_MARKER,
     "db-user-field": DetectorPolicy(
         policy_id="db-user-field",
         minimum_value_strength=None,

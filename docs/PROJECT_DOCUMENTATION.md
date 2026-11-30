@@ -9,7 +9,7 @@
 | Document purpose | Canonical engineering reference for architecture, engines, history, testing, CLI, and operational behavior |
 | Last updated | 2026-11-30 |
 | Documentation version | 1.2.0 |
-| Current project status | **v1.0.0-rc1** (release candidate); SI-R1 reporting integrity on `feature/sensitive-intelligence-si-r1` (verify with `git rev-parse HEAD`) |
+| Current project status | **v1.0.0-rc1** (release candidate); SI-R2 config FP hardening on `feature/sensitive-intelligence-si-r2` (verify with `git rev-parse HEAD`) |
 | Source of truth | This document is the living engineering source of truth. Topic docs under `docs/` remain useful deep-dives. `README.md` remains the public-facing introduction. Implementation in `techspecter/` always supersedes outdated prose. Deep subsystem audits live under `docs/audits/` and are referenced below — they do not replace this document. |
 
 ---
@@ -961,7 +961,9 @@ Non-goals remain: active scanning, exploitation, brute force, telemetry.
 
 Use the 2026-11-29 audit set under `docs/audits/` as the verified implementation blueprint for remaining SI work. It documents the candidate validation spine, dual analysis path (SI engine vs artifact analyzers), correlation limits, and prioritized roadmap phases **SI-R1…SI-R8**.
 
-**SI-R1 (Reporting Integrity and Dual-Path Clarity) is implemented** on `feature/sensitive-intelligence-si-r1`: export explanation/provenance fields, secret evidence sanitization, explicit `detection_path` / `validation_status`, artifact findings labeled `unvalidated`, and guarded legacy `FindingTracker.add_match`. See `docs/SENSITIVE_INTELLIGENCE.md` and `docs/audits/SENSITIVE_INTELLIGENCE_ROADMAP.md`. Later roadmap phases remain proposed only.
+**SI-R1 (Reporting Integrity and Dual-Path Clarity) is implemented** (commit `94b2086` on `feature/sensitive-intelligence-si-r1`): export explanation/provenance fields, secret evidence sanitization, explicit `detection_path` / `validation_status`, artifact findings labeled `unvalidated`, and guarded legacy `FindingTracker.add_match`.
+
+**SI-R2 (False-Positive Hardening for Config Heuristics) is implemented** on `feature/sensitive-intelligence-si-r2`: reusable IP/hostname classification (`classification/`), multi-signal confirmation for `internal-ip` / `internal-hostname` / `staging-endpoint` / `db-host-field`, CDN/public/loopback/link-local demotion to `candidate_only` without sufficient context, and regression corpus in `tests/test_sensitive_infrastructure_classification.py`. See `docs/SENSITIVE_INTELLIGENCE.md` and `docs/audits/SENSITIVE_INTELLIGENCE_ROADMAP.md`. Later roadmap phases remain proposed only.
 
 ---
 

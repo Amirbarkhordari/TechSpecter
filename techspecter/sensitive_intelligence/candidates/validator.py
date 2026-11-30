@@ -10,6 +10,7 @@ from techspecter.sensitive_intelligence.candidates.content_contract import (
     source_derived_secret_value,
 )
 from techspecter.sensitive_intelligence.candidates.context import ContextAnalyzer
+from techspecter.sensitive_intelligence.candidates.infrastructure import InfrastructureAnalyzer
 from techspecter.sensitive_intelligence.candidates.models import (
     NegativeEvidence,
     PositiveEvidence,
@@ -22,7 +23,15 @@ from techspecter.sensitive_intelligence.candidates.policies import (
     resolve_detector_policy,
 )
 from techspecter.sensitive_intelligence.candidates.quality_gate import SensitiveMatchQualityGate
-from techspecter.sensitive_intelligence.candidates.value import ValueAnalyzer, is_strong_secret_value
+from techspecter.sensitive_intelligence.candidates.value import (
+    ValueAnalyzer,
+    is_strong_secret_value,
+)
+from techspecter.sensitive_intelligence.classification.hostname import (
+    HostnameClass,
+    classify_hostname,
+    extract_hostname,
+)
 from techspecter.sensitive_intelligence.detectors.base import DetectorMatch
 from techspecter.sensitive_intelligence.models import FindingCategory, FindingType
 from techspecter.sensitive_intelligence.sources import TextAssetSource
@@ -107,6 +116,33 @@ _STRUCTURED_POSITIVES = frozenset(
     },
 )
 
+_INFRASTRUCTURE_CORROBORATION = frozenset(
+    {
+        PositiveEvidence.INFRASTRUCTURE_ASSIGNMENT,
+        PositiveEvidence.CONFIGURATION_ASSIGNMENT,
+        PositiveEvidence.STATIC_ASSIGNMENT,
+    },
+)
+
+_NETWORK_CONFIG_RULES = frozenset(
+    {
+        "internal-ip",
+        "internal-hostname",
+        "staging-endpoint",
+        "db-host-field",
+    }
+)
+
+_CONFIG_MARKER_RULES = frozenset(
+    {
+        "internal-api-endpoint",
+        "debug-endpoint",
+        "backup-endpoint",
+        "environment-config",
+        "feature-flag",
+    }
+)
+
 
 @dataclass(slots=True)
 class SensitiveCandidateValidator:
@@ -114,6 +150,7 @@ class SensitiveCandidateValidator:
 
     context_analyzer: ContextAnalyzer = field(default_factory=ContextAnalyzer)
     value_analyzer: ValueAnalyzer = field(default_factory=ValueAnalyzer)
+    infrastructure_analyzer: InfrastructureAnalyzer = field(default_factory=InfrastructureAnalyzer)
     quality_gate: SensitiveMatchQualityGate = field(default_factory=SensitiveMatchQualityGate)
 
     def validate_match(
@@ -131,6 +168,7 @@ class SensitiveCandidateValidator:
         """Run context/value analysis and apply the quality gate."""
         self.context_analyzer.analyze(candidate)
         self.value_analyzer.analyze(candidate)
+        self.infrastructure_analyzer.analyze(candidate)
         self._enforce_content_contract(candidate)
         self._apply_policy(candidate)
         return self.quality_gate.evaluate(candidate)
@@ -158,7 +196,10 @@ class SensitiveCandidateValidator:
             _add_negative(candidate, NegativeEvidence.METADATA_AS_VALUE)
             return
 
-        if candidate.credential_name and secret.strip().lower() == candidate.credential_name.strip().lower():
+        if (
+            candidate.credential_name
+            and secret.strip().lower() == candidate.credential_name.strip().lower()
+        ):
             _add_negative(candidate, NegativeEvidence.CREDENTIAL_NAME_AS_VALUE)
 
     def _apply_policy(self, candidate: SensitiveCandidate) -> None:
@@ -219,9 +260,7 @@ class SensitiveCandidateValidator:
             min(100.0, candidate.adjusted_confidence + policy.confidence_adjustment),
         )
         blocked = policy_blocks_confirmation(candidate, policy)
-        if blocked and not (
-            policy.require_provider_format and positives & _STRUCTURED_POSITIVES
-        ):
+        if blocked and not (policy.require_provider_format and positives & _STRUCTURED_POSITIVES):
             if blocked in {item.value for item in _HARD_REJECT}:
                 candidate.validation_state = ValidationState.REJECTED
                 candidate.rejection_reason = blocked
@@ -239,7 +278,15 @@ class SensitiveCandidateValidator:
             self._policy_assignment(candidate)
             return
 
-        # Sensitive configuration and developer artifacts: confirm unless hard negatives.
+        if rule_id in _NETWORK_CONFIG_RULES or (
+            candidate.finding_type == FindingType.SENSITIVE_CONFIG
+            and rule_id not in _CONFIG_MARKER_RULES
+            and policy.policy_id == "internal-config"
+        ):
+            self._policy_internal_config(candidate)
+            return
+
+        # Config markers and developer artifacts: confirm unless hard negatives.
         if negatives & _HARD_REJECT:
             candidate.validation_state = ValidationState.REJECTED
             candidate.rejection_reason = "negative_evidence"
@@ -326,7 +373,10 @@ class SensitiveCandidateValidator:
             candidate.rejection_reason = "weak_generic_value"
             return
 
-        if NegativeEvidence.EXAMPLE_VALUE in negatives and PositiveEvidence.PROVIDER_SPECIFIC_FORMAT not in positives:
+        if (
+            NegativeEvidence.EXAMPLE_VALUE in negatives
+            and PositiveEvidence.PROVIDER_SPECIFIC_FORMAT not in positives
+        ):
             candidate.validation_state = ValidationState.REJECTED
             candidate.rejection_reason = "example_value"
             return
@@ -376,12 +426,254 @@ class SensitiveCandidateValidator:
         candidate.validation_state = ValidationState.CANDIDATE_ONLY
         candidate.rejection_reason = "insufficient_positive_evidence"
 
+    def _policy_internal_config(self, candidate: SensitiveCandidate) -> None:
+        """Multi-signal confirmation for infrastructure IP/hostname findings."""
+        negatives = set(candidate.negative_evidence)
+        positives = set(candidate.positive_evidence)
+        rule_id = candidate.rule_id or candidate.subtype
+
+        hard = negatives & {
+            NegativeEvidence.EMPTY_VALUE,
+            NegativeEvidence.RUNTIME_REFERENCE,
+            NegativeEvidence.GENERATED_TEMPLATE,
+            NegativeEvidence.PLACEHOLDER_VALUE,
+            NegativeEvidence.FORM_FIELD,
+            NegativeEvidence.FORM_REFERENCE,
+            NegativeEvidence.HTML_ATTRIBUTE,
+            NegativeEvidence.SELF_REFERENCE,
+            NegativeEvidence.METADATA_AS_VALUE,
+        }
+        if hard:
+            candidate.validation_state = ValidationState.REJECTED
+            candidate.rejection_reason = sorted(hard)[0].value
+            return
+
+        # CDN / special-purpose / loopback-only values are not confirmed exposures.
+        if NegativeEvidence.CDN_OR_HOSTING_CONTEXT in negatives:
+            _add_negative(candidate, NegativeEvidence.INSUFFICIENT_INFRASTRUCTURE_CONTEXT)
+            candidate.validation_state = ValidationState.CANDIDATE_ONLY
+            candidate.rejection_reason = "cdn_or_hosting_context"
+            return
+
+        if (
+            negatives
+            & {
+                NegativeEvidence.LOOPBACK_ADDRESS,
+                NegativeEvidence.LINK_LOCAL_ADDRESS,
+                NegativeEvidence.SPECIAL_PURPOSE_ADDRESS,
+            }
+            and PositiveEvidence.INFRASTRUCTURE_ASSIGNMENT not in positives
+        ):
+            _add_negative(candidate, NegativeEvidence.INSUFFICIENT_INFRASTRUCTURE_CONTEXT)
+            candidate.validation_state = ValidationState.CANDIDATE_ONLY
+            candidate.rejection_reason = "special_purpose_address_without_context"
+            return
+
+        # Documentation / fixture infrastructure examples are not confirmed exposures.
+        if NegativeEvidence.DOCUMENTATION_CONTEXT in negatives:
+            candidate.validation_state = ValidationState.CANDIDATE_ONLY
+            candidate.rejection_reason = "documentation_infrastructure_reference"
+            return
+
+        if NegativeEvidence.TEST_FIXTURE in negatives:
+            candidate.validation_state = ValidationState.CANDIDATE_ONLY
+            candidate.rejection_reason = "test_fixture_infrastructure_reference"
+            return
+
+        if rule_id == "internal-ip":
+            self._confirm_internal_ip(candidate)
+            return
+        if rule_id == "internal-hostname":
+            self._confirm_internal_hostname(candidate)
+            return
+        if rule_id == "staging-endpoint":
+            self._confirm_staging_endpoint(candidate)
+            return
+        if rule_id == "db-host-field":
+            self._confirm_db_host(candidate)
+            return
+
+        # Fallback for other internal-config network subtypes.
+        if positives & {PositiveEvidence.PRIVATE_IP, PositiveEvidence.INTERNAL_HOSTNAME} and (
+            positives & _INFRASTRUCTURE_CORROBORATION
+        ):
+            _add_positive(candidate, PositiveEvidence.MULTI_SIGNAL_CORROBORATION)
+            candidate.validation_state = ValidationState.CONFIRMED
+            return
+
+        _add_negative(candidate, NegativeEvidence.INSUFFICIENT_INFRASTRUCTURE_CONTEXT)
+        candidate.validation_state = ValidationState.CANDIDATE_ONLY
+        candidate.rejection_reason = "insufficient_infrastructure_context"
+
+    def _confirm_internal_ip(self, candidate: SensitiveCandidate) -> None:
+        positives = set(candidate.positive_evidence)
+        negatives = set(candidate.negative_evidence)
+        if NegativeEvidence.PUBLIC_IP in negatives:
+            candidate.validation_state = ValidationState.CANDIDATE_ONLY
+            candidate.rejection_reason = "public_ip_not_internal"
+            return
+        if PositiveEvidence.PRIVATE_IP not in positives:
+            # Catalog regex still matched; treat as insufficient without private class.
+            _add_negative(candidate, NegativeEvidence.INSUFFICIENT_INFRASTRUCTURE_CONTEXT)
+            candidate.validation_state = ValidationState.CANDIDATE_ONLY
+            candidate.rejection_reason = "ip_not_classified_private"
+            return
+        if positives & _INFRASTRUCTURE_CORROBORATION:
+            _add_positive(candidate, PositiveEvidence.MULTI_SIGNAL_CORROBORATION)
+            candidate.validation_state = ValidationState.CONFIRMED
+            return
+        # Private IP alone in an incidental snippet is not enough.
+        _add_negative(candidate, NegativeEvidence.INSUFFICIENT_INFRASTRUCTURE_CONTEXT)
+        candidate.validation_state = ValidationState.CANDIDATE_ONLY
+        candidate.rejection_reason = "private_ip_without_infrastructure_context"
+
+    def _confirm_internal_hostname(self, candidate: SensitiveCandidate) -> None:
+        positives = set(candidate.positive_evidence)
+        negatives = set(candidate.negative_evidence)
+        if NegativeEvidence.PUBLIC_HOSTNAME in negatives and (
+            PositiveEvidence.INTERNAL_HOSTNAME not in positives
+        ):
+            candidate.validation_state = ValidationState.CANDIDATE_ONLY
+            candidate.rejection_reason = "public_hostname"
+            return
+
+        host = extract_hostname(
+            candidate.analysis_value or candidate.match.raw_value or candidate.matched_value
+        )
+        host_class = classify_hostname(host)
+        strong_internal = host_class == HostnameClass.INTERNAL_TLD
+        local_tld = host_class == HostnameClass.LOCAL_TLD
+        labels = [part for part in (host or "").split(".") if part]
+        multi_label_local = local_tld and len(labels) >= 3
+
+        # .internal / .corp / .lan remain confirmable with light corroboration.
+        if strong_internal and positives & (
+            _INFRASTRUCTURE_CORROBORATION
+            | {PositiveEvidence.STATIC_LITERAL, PositiveEvidence.INTERNAL_HOSTNAME}
+        ):
+            _add_positive(candidate, PositiveEvidence.MULTI_SIGNAL_CORROBORATION)
+            candidate.validation_state = ValidationState.CONFIRMED
+            return
+
+        if local_tld and (
+            positives & _INFRASTRUCTURE_CORROBORATION
+            or multi_label_local
+            or PositiveEvidence.CONFIGURATION_ASSIGNMENT in positives
+        ):
+            _add_positive(candidate, PositiveEvidence.MULTI_SIGNAL_CORROBORATION)
+            candidate.validation_state = ValidationState.CONFIRMED
+            return
+
+        if PositiveEvidence.INTERNAL_HOSTNAME in positives and (
+            positives & _INFRASTRUCTURE_CORROBORATION
+        ):
+            _add_positive(candidate, PositiveEvidence.MULTI_SIGNAL_CORROBORATION)
+            candidate.validation_state = ValidationState.CONFIRMED
+            return
+
+        _add_negative(candidate, NegativeEvidence.INSUFFICIENT_INFRASTRUCTURE_CONTEXT)
+        candidate.validation_state = ValidationState.CANDIDATE_ONLY
+        candidate.rejection_reason = "hostname_without_sufficient_context"
+
+    def _confirm_staging_endpoint(self, candidate: SensitiveCandidate) -> None:
+        positives = set(candidate.positive_evidence)
+        negatives = set(candidate.negative_evidence)
+        raw = candidate.match.raw_value or candidate.matched_value or ""
+        host = extract_hostname(raw)
+        host_class = classify_hostname(host)
+
+        if NegativeEvidence.CDN_OR_HOSTING_CONTEXT in negatives:
+            candidate.validation_state = ValidationState.CANDIDATE_ONLY
+            candidate.rejection_reason = "cdn_or_hosting_context"
+            return
+
+        if (
+            host_class == HostnameClass.LOCAL_TLD
+            and host
+            and host.lower()
+            in {
+                "localhost",
+                "127.0.0.1",
+            }
+        ):
+            # Loopback staging URLs need an infrastructure assignment nearby.
+            if positives & _INFRASTRUCTURE_CORROBORATION:
+                _add_positive(candidate, PositiveEvidence.MULTI_SIGNAL_CORROBORATION)
+                candidate.validation_state = ValidationState.CONFIRMED
+                return
+            candidate.validation_state = ValidationState.CANDIDATE_ONLY
+            candidate.rejection_reason = "loopback_staging_without_context"
+            return
+
+        if NegativeEvidence.LOOPBACK_ADDRESS in negatives and not (
+            positives & _INFRASTRUCTURE_CORROBORATION
+        ):
+            candidate.validation_state = ValidationState.CANDIDATE_ONLY
+            candidate.rejection_reason = "loopback_staging_without_context"
+            return
+
+        # Confirm only for internal/local naming — not public *.staging.* / *.dev.* domains.
+        if host_class in {HostnameClass.INTERNAL_TLD, HostnameClass.LOCAL_TLD}:
+            _add_positive(candidate, PositiveEvidence.MULTI_SIGNAL_CORROBORATION)
+            candidate.validation_state = ValidationState.CONFIRMED
+            return
+
+        if PositiveEvidence.INTERNAL_HOSTNAME in positives and (
+            positives & _INFRASTRUCTURE_CORROBORATION
+        ):
+            _add_positive(candidate, PositiveEvidence.MULTI_SIGNAL_CORROBORATION)
+            candidate.validation_state = ValidationState.CONFIRMED
+            return
+
+        _add_negative(candidate, NegativeEvidence.INSUFFICIENT_INFRASTRUCTURE_CONTEXT)
+        candidate.validation_state = ValidationState.CANDIDATE_ONLY
+        candidate.rejection_reason = "staging_endpoint_without_sufficient_context"
+
+    def _confirm_db_host(self, candidate: SensitiveCandidate) -> None:
+        positives = set(candidate.positive_evidence)
+        negatives = set(candidate.negative_evidence)
+        # db-host-field already encodes infrastructure assignment in the rule match.
+        _add_positive(candidate, PositiveEvidence.INFRASTRUCTURE_ASSIGNMENT)
+
+        if NegativeEvidence.CDN_OR_HOSTING_CONTEXT in negatives:
+            candidate.validation_state = ValidationState.CANDIDATE_ONLY
+            candidate.rejection_reason = "cdn_or_hosting_context"
+            return
+
+        if (
+            PositiveEvidence.PRIVATE_IP in positives
+            or PositiveEvidence.INTERNAL_HOSTNAME in positives
+        ):
+            _add_positive(candidate, PositiveEvidence.MULTI_SIGNAL_CORROBORATION)
+            candidate.validation_state = ValidationState.CONFIRMED
+            return
+
+        raw = candidate.analysis_value or candidate.match.raw_value or ""
+        host = extract_hostname(raw)
+        host_class = classify_hostname(host)
+        if host_class in {HostnameClass.INTERNAL_TLD, HostnameClass.LOCAL_TLD}:
+            _add_positive(candidate, PositiveEvidence.MULTI_SIGNAL_CORROBORATION)
+            candidate.validation_state = ValidationState.CONFIRMED
+            return
+        if host_class == HostnameClass.CDN_OR_HOSTING:
+            candidate.validation_state = ValidationState.CANDIDATE_ONLY
+            candidate.rejection_reason = "cdn_or_hosting_context"
+            return
+        # Public hostname in an explicit DB_HOST assignment is meaningful but not
+        # automatically confirmed as internal infrastructure exposure.
+        if host_class == HostnameClass.PUBLIC or NegativeEvidence.PUBLIC_HOSTNAME in negatives:
+            candidate.validation_state = ValidationState.CANDIDATE_ONLY
+            candidate.rejection_reason = "public_db_host_requires_review"
+            return
+        # Ambiguous non-public hosts (e.g. internal-db.example) confirm with the field.
+        _add_positive(candidate, PositiveEvidence.MULTI_SIGNAL_CORROBORATION)
+        candidate.validation_state = ValidationState.CONFIRMED
+
     def _policy_correlated(self, candidate: SensitiveCandidate) -> None:
         # Materialized strong correlations already carry pair evidence.
         if (
             PositiveEvidence.CREDENTIAL_PAIR in candidate.positive_evidence
-            and candidate.value_strength
-            in {ValueStrength.REALISTIC, ValueStrength.STRUCTURED}
+            and candidate.value_strength in {ValueStrength.REALISTIC, ValueStrength.STRUCTURED}
             and not (
                 set(candidate.negative_evidence)
                 & {

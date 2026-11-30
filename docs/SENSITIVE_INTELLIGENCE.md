@@ -38,8 +38,10 @@ candidate validation spine (`candidates/`).
 | `candidates/policies.py` | Detector-specific confirmation requirements (consume evidence, no re-parsing) |
 | `candidates/correlation.py` | Candidate-scoped correlation (username/password, client, AWS, token, DB) |
 | `candidates/severity.py` | Central confidence/severity calibration after validation/correlation |
-| `candidates/validator.py` | Confirmation policy + negative-evidence precedence |
+| `candidates/validator.py` | Confirmation policy + negative-evidence precedence + SI-R2 multi-signal infrastructure policy |
+| `candidates/infrastructure.py` | IP/hostname classification evidence for config candidates (SI-R2) |
 | `candidates/quality_gate.py` | Final confirm / reject / candidate-only gate |
+| `classification/` | Reusable IP (`ipaddress`) and hostname/CDN classifiers (SI-R2) |
 
 **Flow:** detectors emit `DetectorMatch` → candidates are validated → eligible candidates are
 correlated within the same asset/source/proximity scope → severity is calibrated → only
@@ -184,6 +186,37 @@ Every confirmed SI finding includes:
 ### Legacy `FindingTracker.add_match`
 
 Deprecated production bypass. Callers must pass `allow_unvalidated_legacy=True` (tests/compatibility only). Without the flag, `add_match` raises `RuntimeError`. Records created this way are labeled `validation_status=unvalidated`.
+
+### Infrastructure classification (SI-R2)
+
+Sensitive configuration heuristics for IPs/hostnames use reusable classifiers under
+`sensitive_intelligence/classification/` and multi-signal confirmation in
+`candidates/infrastructure.py` + `candidates/validator.py` (`_policy_internal_config`).
+
+**IP classes (`classify_ip`, via `ipaddress`):**
+
+| Class | Behavior |
+|---|---|
+| Private RFC1918 (`10/8`, `172.16/12`, `192.168/16`) | Confirmable when infrastructure/config assignment corroboration exists |
+| Public | Not confirmed as internal infrastructure |
+| Loopback / link-local / unspecified / multicast / reserved / documentation / CGNAT | Not confirmed without strong infrastructure context; typically `candidate_only` |
+| IPv6 | Loopback/`::1` and documentation (`2001:db8::/32`) classified; ULA treated as private-like. Generic IPv6 is not expanded into new detector rules in SI-R2 |
+
+**Hostname classes (`classify_hostname`):**
+
+| Class | Behavior |
+|---|---|
+| Internal TLD (`.internal`, `.corp`, `.lan`, …) | Strong internal signal; confirmable with light corroboration |
+| Local TLD (`.local`, `localhost`) | Requires URL/config assignment or multi-label development host (e.g. `next.time.local`) |
+| CDN / hosting provider suffixes | Negative evidence (`cdn_or_hosting_context`); not confirmed as internal exposure |
+| Public DNS-like hosts | Not auto-confirmed as internal hostnames |
+| Single-label | Ambiguous; not confirmed without infrastructure context |
+
+**Multi-signal confirmation:** network rules (`internal-ip`, `internal-hostname`, `staging-endpoint`, `db-host-field`) require independent positive evidence (private IP / internal hostname **and** infrastructure or configuration assignment). Weak lexical matches alone do not become high-severity findings; severity ceiling remains **MEDIUM**. Insufficient context yields `candidate_only` rather than silent confirmation.
+
+**Path/pattern markers** (`internal-api-endpoint`, `debug-endpoint`, `backup-endpoint`, `environment-config`, `feature-flag`) keep marker-style confirmation (not hostname/IP classification).
+
+**Limitations:** classification reduces common CDN/public/false-positive classes; it does not claim zero false positives on all real-world bundles. IPv6 detector coverage beyond classification helpers is unchanged.
 
 ## Validation
 
