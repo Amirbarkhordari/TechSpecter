@@ -1,0 +1,46 @@
+---
+description: Keep docs/PROJECT_DOCUMENTATION.md as the living engineering source of truth for TechSpecter
+alwaysApply: true
+---
+
+# TechSpecter Living Documentation Rule
+
+`docs/PROJECT_DOCUMENTATION.md` is the canonical engineering documentation for TechSpecter.
+
+## Before implementation
+
+1. Read the relevant sections of `docs/PROJECT_DOCUMENTATION.md` for the subsystem you will change (architecture, engines, CLI, models, testing, status).
+2. Treat the documentation as the current product and architecture contract unless the source code proves otherwise.
+3. Prefer verifying behavior in source over inventing capabilities from memory or outdated topic docs.
+
+## After every meaningful implementation change
+
+In the **same task** (and the **same Git commit** as the code change), update `docs/PROJECT_DOCUMENTATION.md` whenever the change affects any of:
+
+- architecture or component relationships
+- modules, packages, classes, or public interfaces
+- features, detection/analysis behavior, or status (complete / partial / experimental / deprecated)
+- data models, enums, schemas, or contracts
+- CLI commands, options, or configuration
+- dependencies or installation/runtime requirements
+- testing strategy, fixtures, or verified validation results
+- reporting / output formats
+- operational, security, or privacy behavior
+- development milestones or roadmap status
+
+## Documentation quality requirements
+
+1. Record new architectural decisions and important trade-offs.
+2. Update Mermaid diagrams when flows or component relationships change.
+3. Update development history and current status when phases or milestones change.
+4. Update testing information **only** with freshly verified command results (never reuse stale pass counts).
+5. Never document unimplemented functionality as complete.
+6. Never leave documentation inconsistent with the actual source code.
+7. Preserve historical context when architecture evolves; mark superseded designs instead of erasing them.
+8. Do not rewrite unrelated documentation sections unnecessarily.
+9. Prefer accurate class/module names from the repository over generic descriptions.
+10. If a capability is partial, experimental, planned, or deprecated, label it explicitly.
+
+## Commit expectation
+
+Documentation updates required by this rule must be included in the same Git commit as the corresponding implementation changes.
