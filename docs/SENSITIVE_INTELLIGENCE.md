@@ -147,12 +147,43 @@ Extracted JSON values are scanned for sensitive keys and secret-like values.
 
 ## Evidence model
 
-Every finding includes:
+Every confirmed SI finding includes:
 
 - Category, finding type, subtype, severity, confidence, confidence level
 - Source file, relative path, asset ID, line number, column, byte offset
-- Matched pattern, matched value (redacted for secrets), evidence snippet
+- Matched pattern, matched value (redacted for secrets/credentials), evidence snippet
 - Rule metadata (`rule_id`, `rule_name`, description, recommendation)
+- `detection_path` (`sensitive_intelligence_engine`)
+- `validation_status` (`confirmed` for tracker-emitted findings)
+- Positive/negative evidence summaries (enum values, not raw payloads)
+- Correlation IDs/types when present
+
+### Detection vs validation (SI-R1)
+
+| Concept | Meaning |
+|---|---|
+| Detection | A detector emitted a `DetectorMatch` (raw evidence only) |
+| Candidate validation | Context/value/policy/quality-gate confirmation spine |
+| Confirmed finding | Passed validation and entered `FindingTracker` via `add_confirmed_candidate` |
+| Unvalidated finding | Produced without the SI spine (legacy bypass or artifact pipeline) |
+
+**Raw `DetectorMatch` ≠ confirmed finding.**
+
+### Dual detection paths
+
+1. **Sensitive Intelligence Engine** (`sensitive_intelligence_engine`) — discovery-integrated / `sensitive-intelligence` CLI. Findings that reach reports are `validation_status=confirmed` after the candidate spine.
+2. **Analysis Artifact Pipeline** (`analysis_artifact_pipeline`) — `artifacts` / `sensitive` analysis analyzers (`SecretPatternAnalyzer`, `ApiKeyAnalyzer`, etc.). Findings are explicitly labeled `validation_status=unvalidated` and `si_candidate_validated=false`. They are **not** SI-confirmed.
+
+### Redaction guarantees and limitations
+
+- Secret/credential `matched_value` uses `redact_secret_for_display`.
+- Evidence snippets for secret-like categories are sanitized (`sanitize_evidence_snippet`) so neighboring literals/JWTs/provider shapes are scrubbed.
+- Artifact secret references no longer export raw payloads via `metadata.value` or evidence snippets.
+- Limitations: non-secret categories (config/developer/contact) may still show plaintext values by design; redaction is not a substitute for access control on report files.
+
+### Legacy `FindingTracker.add_match`
+
+Deprecated production bypass. Callers must pass `allow_unvalidated_legacy=True` (tests/compatibility only). Without the flag, `add_match` raises `RuntimeError`. Records created this way are labeled `validation_status=unvalidated`.
 
 ## Validation
 
@@ -166,6 +197,14 @@ Optional validators in `rules/validators.py`:
 Validated matches receive a small confidence boost; invalid matches are discarded.
 
 ## Reporting
+
+### JSON export contract (`ReportSensitiveFinding`)
+
+Existing fields remain. SI-R1 adds optional explanation/provenance fields:
+
+`category`, `rule_id`, `rule_name`, `description`, `recommendation`, `detection_path`, `validation_status`, `positive_evidence`, `negative_evidence`, `correlation_ids`, `correlation_types`, `relative_paths`.
+
+Missing optional values serialize as `null` / empty lists and must not crash consumers.
 
 ### Default CLI output
 

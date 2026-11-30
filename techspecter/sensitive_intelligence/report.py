@@ -79,6 +79,7 @@ def build_report_section(report: SensitiveIntelligenceReport) -> ReportSection:
 
 
 def _map_finding(finding: SensitiveFindingRecord) -> ReportSensitiveFinding:
+    """Map an internal finding to the export contract (SI-R1 fields included)."""
     return ReportSensitiveFinding(
         finding_id=finding.finding_id,
         finding_type=finding.finding_type.value,
@@ -96,4 +97,16 @@ def _map_finding(finding: SensitiveFindingRecord) -> ReportSensitiveFinding:
         byte_offsets=byte_offsets(finding),
         locations=[item.model_dump(mode="json") for item in finding.locations],
         evidence=finding.evidence,
+        category=finding.category.value,
+        rule_id=finding.rule_id,
+        rule_name=finding.rule_name,
+        description=finding.description,
+        recommendation=finding.recommendation,
+        detection_path=finding.detection_path.value,
+        validation_status=finding.validation_status.value,
+        positive_evidence=list(finding.positive_evidence),
+        negative_evidence=list(finding.negative_evidence),
+        correlation_ids=list(finding.correlation_ids),
+        correlation_types=list(finding.correlation_types),
+        relative_paths=list(finding.relative_paths),
     )

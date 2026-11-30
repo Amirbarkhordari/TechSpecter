@@ -232,13 +232,16 @@ def test_provenance_references_actual_source_content() -> None:
     report = _report(content)
     finding = next(item for item in report.findings if item.subtype == "generic-api-key")
     assert finding.evidence
-    assert REAL_API_KEY in (finding.evidence or "")
+    # SI-R1: evidence remains source-linked but must not retain raw secret plaintext.
+    assert "api_key" in (finding.evidence or "")
+    assert REAL_API_KEY not in (finding.evidence or "")
+    assert "[redacted]" in (finding.evidence or "") or "…" in (finding.evidence or "")
     assert finding.locations
     assert finding.locations[0].source_url
     assert finding.rule_id == "generic-api-key"
     assert finding.matched_value != "generic-api-key [redacted]"
     assert finding.matched_value != finding.rule_id
-
+    assert REAL_API_KEY not in finding.matched_value
 
 
 def test_deduplication_remains_correct_for_distinct_secrets() -> None:

@@ -50,6 +50,8 @@ class ReportFinding(TechSpecterModel):
     recommendation: str | None = None
     evidence: list[ReportEvidence] = Field(default_factory=list)
     metadata: dict[str, object] = Field(default_factory=dict)
+    detection_path: str | None = None
+    validation_status: str | None = None
 
 
 class ReportTechnology(TechSpecterModel):
@@ -209,7 +211,13 @@ class ReportTechnologyIntelligence(TechSpecterModel):
 
 
 class ReportSensitiveFinding(TechSpecterModel):
-    """Export-ready sensitive data finding."""
+    """Export-ready sensitive data finding.
+
+    Schema note (SI-R1): optional explanation/provenance fields were added for
+    reporting integrity. Existing required fields remain unchanged for
+    compatibility. Secret-like ``matched_value`` and ``evidence`` must already be
+    redacted by the Sensitive Intelligence export path.
+    """
 
     finding_id: str
     finding_type: str
@@ -227,6 +235,18 @@ class ReportSensitiveFinding(TechSpecterModel):
     byte_offsets: list[int] = Field(default_factory=list)
     locations: list[dict[str, object]] = Field(default_factory=list)
     evidence: str | None = None
+    category: str | None = None
+    rule_id: str | None = None
+    rule_name: str | None = None
+    description: str | None = None
+    recommendation: str | None = None
+    detection_path: str | None = None
+    validation_status: str | None = None
+    positive_evidence: list[str] = Field(default_factory=list)
+    negative_evidence: list[str] = Field(default_factory=list)
+    correlation_ids: list[str] = Field(default_factory=list)
+    correlation_types: list[str] = Field(default_factory=list)
+    relative_paths: list[str] = Field(default_factory=list)
 
 
 class ReportSensitiveIntelligence(TechSpecterModel):

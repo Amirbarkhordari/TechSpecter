@@ -77,11 +77,13 @@ def test_finding_tracker_deduplicates_across_files() -> None:
         match,
         detector=detector,
         source=TextAssetSource(url="https://example.com/a.js", filename="a.js", content=""),
+        allow_unvalidated_legacy=True,
     )
     tracker.add_match(
         match,
         detector=detector,
         source=TextAssetSource(url="https://example.com/b.js", filename="b.js", content=""),
+        allow_unvalidated_legacy=True,
     )
     findings = tracker.all()
     assert len(findings) == 1

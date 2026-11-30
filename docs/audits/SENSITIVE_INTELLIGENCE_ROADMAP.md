@@ -4,7 +4,7 @@
 |---|---|
 | Based on audit | [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) |
 | Date | 2026-11-29 |
-| Status | **Proposed only — not implemented** |
+| Status | SI-R1 implemented on branch `feature/sensitive-intelligence-si-r1` (2026-11-30); later phases remain proposed |
 
 Priority order: correctness → FP reduction without FN increase → coverage → context/value intelligence → correlation → provenance/reporting → performance → maintainability.
 
@@ -12,18 +12,21 @@ Priority order: correctness → FP reduction without FN increase → coverage �
 
 ## Phase SI-R1 — Reporting Integrity and Dual-Path Clarity
 
+**Status:** **Implemented** (2026-11-30) on `feature/sensitive-intelligence-si-r1`.
+
 **Objective:** Ensure findings cannot leak raw secrets inappropriately and dual detection paths do not silently disagree.
 
 **Problems addressed:** Export drops description/recommendation; positive/negative evidence not reported; artifact analyzers bypass candidate spine; legacy `add_match` bypass exists.
 
-**Affected modules:** `sensitive_intelligence/report.py`, `reporting/models.py`, `tracker.py`, analysis artifact analyzers (contract documentation / optional adapter).
+**Affected modules:** `sensitive_intelligence/report.py`, `reporting/models.py`, `tracker.py`, `candidates/content_contract.py`, `analysis/artifact/helpers.py`, `analysis/artifact/sensitive_extractor.py`, `reporting/engine.py`, docs + `tests/test_sensitive_reporting_integrity.py`.
 
-**Architectural changes:**
-- Extend export models to carry safe explanation fields and evidence summaries (not raw secret plaintext beyond existing redaction policy).
-- Document dual-path as explicit: SI engine vs analysis artifact path; optionally route artifact secrets through candidate spine or mark them `unvalidated`.
-- Deprecate or guard `FindingTracker.add_match` for production callers.
+**Architectural changes delivered:**
+- Extended `ReportSensitiveFinding` / `SensitiveFindingRecord` with explanation and provenance fields.
+- Explicit `detection_path` + `validation_status` for SI-confirmed vs artifact-unvalidated findings.
+- Evidence/snippet sanitization for secret-like categories; artifact secret metadata redaction.
+- `FindingTracker.add_match` guarded (`allow_unvalidated_legacy=True` required).
 
-**Required tests:** Export field presence; redaction invariants; dual-path labeling; no plaintext secret in logs for SECRET category.
+**Required tests:** Covered by `tests/test_sensitive_reporting_integrity.py` plus updated contract/regression suites.
 
 **Acceptance criteria:** Confirmed SI findings export provenance + explanation; artifact path findings labeled; legacy bypass not reachable from CLI engines.
 

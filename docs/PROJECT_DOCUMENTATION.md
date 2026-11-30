@@ -7,9 +7,9 @@
 | Project name | TechSpecter |
 | Repository | https://github.com/Amirbarkhordari/TechSpecter |
 | Document purpose | Canonical engineering reference for architecture, engines, history, testing, CLI, and operational behavior |
-| Last updated | 2026-11-29 |
-| Documentation version | 1.1.0 |
-| Current project status | **v1.0.0-rc1** (release candidate); HEAD `e1c422a` on `main` (verify with `git rev-parse HEAD`) |
+| Last updated | 2026-11-30 |
+| Documentation version | 1.2.0 |
+| Current project status | **v1.0.0-rc1** (release candidate); SI-R1 reporting integrity on `feature/sensitive-intelligence-si-r1` (verify with `git rev-parse HEAD`) |
 | Source of truth | This document is the living engineering source of truth. Topic docs under `docs/` remain useful deep-dives. `README.md` remains the public-facing introduction. Implementation in `techspecter/` always supersedes outdated prose. Deep subsystem audits live under `docs/audits/` and are referenced below — they do not replace this document. |
 
 ---
@@ -959,7 +959,9 @@ Non-goals remain: active scanning, exploitation, brute force, telemetry.
 
 ### 13.1 Sensitive intelligence audit pointer
 
-For the next SI improvement cycle, use the 2026-11-29 audit set under `docs/audits/` as the verified implementation blueprint. It documents the candidate validation spine, dual analysis path (SI engine vs artifact analyzers), correlation limits, reporting field gaps, and prioritized roadmap phases **SI-R1…SI-R8**. Do not treat roadmap items as completed features until implemented and reflected here.
+Use the 2026-11-29 audit set under `docs/audits/` as the verified implementation blueprint for remaining SI work. It documents the candidate validation spine, dual analysis path (SI engine vs artifact analyzers), correlation limits, and prioritized roadmap phases **SI-R1…SI-R8**.
+
+**SI-R1 (Reporting Integrity and Dual-Path Clarity) is implemented** on `feature/sensitive-intelligence-si-r1`: export explanation/provenance fields, secret evidence sanitization, explicit `detection_path` / `validation_status`, artifact findings labeled `unvalidated`, and guarded legacy `FindingTracker.add_match`. See `docs/SENSITIVE_INTELLIGENCE.md` and `docs/audits/SENSITIVE_INTELLIGENCE_ROADMAP.md`. Later roadmap phases remain proposed only.
 
 ---
 

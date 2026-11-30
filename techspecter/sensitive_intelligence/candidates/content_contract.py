@@ -115,6 +115,129 @@ def redact_secret_for_display(value: str) -> str:
     return f"{text[:4]}…{text[-4:]} [redacted]"
 
 
+_SECRET_LIKE_CATEGORIES = frozenset(
+    {
+        FindingCategory.SECRETS,
+        FindingCategory.CREDENTIALS,
+    },
+)
+
+
+def category_requires_secret_redaction(category: FindingCategory | None) -> bool:
+    """Return True when exported evidence must not retain raw secret payloads."""
+    return category in _SECRET_LIKE_CATEGORIES
+
+
+_JWT_IN_TEXT = re.compile(
+    r"eyJ[A-Za-z0-9_\-]+=*\.[A-Za-z0-9_\-]+=*\.[A-Za-z0-9_\-+=/]*",
+)
+_BEARER_IN_TEXT = re.compile(r"(?i)\bBearer\s+[A-Za-z0-9_\-\.=]+")
+_PROVIDER_SHAPES = (
+    re.compile(r"AKIA[0-9A-Z]{16}"),
+    re.compile(r"ASIA[0-9A-Z]{16}"),
+    re.compile(r"ghp_[A-Za-z0-9]{20,}"),
+    re.compile(r"gho_[A-Za-z0-9]{20,}"),
+    re.compile(r"glpat-[A-Za-z0-9\-_]{20,}"),
+    re.compile(r"sk_live_[A-Za-z0-9]{16,}"),
+    re.compile(r"xox[baprs]-[A-Za-z0-9-]{10,}"),
+)
+_QUOTED_LITERAL = re.compile(r"(['\"`])([^'\"`]{10,})\1")
+
+
+def _scrub_secret_in_text(text: str, secret: str) -> str:
+    """Replace one secret payload and common quoted/Bearer variants."""
+    cleaned = secret.strip().strip("'\"`")
+    if not cleaned:
+        return text
+    redacted = redact_secret_for_display(cleaned)
+    if cleaned in text:
+        text = text.replace(cleaned, redacted)
+    for quote in ("'", '"', "`"):
+        quoted = f"{quote}{cleaned}{quote}"
+        if quoted in text:
+            text = text.replace(quoted, f"{quote}{redacted}{quote}")
+    bearer = f"Bearer {cleaned}"
+    if bearer in text:
+        text = text.replace(bearer, f"Bearer {redacted}")
+    return text
+
+
+def sanitize_evidence_snippet(
+    evidence: str | None,
+    *,
+    secret: str | None = None,
+    secrets: list[str | None] | tuple[str | None, ...] | None = None,
+    category: FindingCategory | None,
+    max_length: int = 160,
+) -> str | None:
+    """Return a display-safe evidence snippet that does not reconstruct secrets.
+
+    For secret-like categories, known secret payloads are replaced with the
+    standard redacted display form. JWT/Bearer shapes are scrubbed as a safety
+    net for correlated evidence windows. Snippets are length-capped.
+    """
+    if evidence is None:
+        return None
+    text = evidence
+    payloads: list[str | None] = []
+    if secrets:
+        payloads.extend(secrets)
+    if secret is not None:
+        payloads.append(secret)
+    if category_requires_secret_redaction(category):
+        for item in payloads:
+            if item:
+                text = _scrub_secret_in_text(text, item)
+                # Correlated pair payloads may be newline-joined.
+                for part in item.replace("\r", "\n").split("\n"):
+                    part = part.strip()
+                    if part and part != item:
+                        text = _scrub_secret_in_text(text, part)
+        text = _JWT_IN_TEXT.sub(lambda match: redact_secret_for_display(match.group(0)), text)
+        text = _BEARER_IN_TEXT.sub("Bearer [redacted]", text)
+        for pattern in _PROVIDER_SHAPES:
+            text = pattern.sub(lambda match: redact_secret_for_display(match.group(0)), text)
+
+        # Neighboring secret literals in the same evidence window.
+        def _redact_quoted(match: re.Match[str]) -> str:
+            quote = match.group(1)
+            return f"{quote}{redact_secret_for_display(match.group(2))}{quote}"
+
+        text = _QUOTED_LITERAL.sub(_redact_quoted, text)
+    if len(text) <= max_length:
+        return text
+    return f"{text[: max_length - 3]}..."
+
+
+def sanitize_text_field(
+    value: str | None,
+    *,
+    secret: str | None = None,
+    secrets: list[str | None] | tuple[str | None, ...] | None = None,
+    category: FindingCategory | None,
+) -> str | None:
+    """Sanitize free-text fields that might accidentally embed a secret."""
+    if value is None:
+        return None
+    if not category_requires_secret_redaction(category):
+        return value
+    text = value
+    payloads: list[str | None] = []
+    if secrets:
+        payloads.extend(secrets)
+    if secret is not None:
+        payloads.append(secret)
+    for item in payloads:
+        if item:
+            text = _scrub_secret_in_text(text, item)
+            for part in item.replace("\r", "\n").split("\n"):
+                part = part.strip()
+                if part and part != item:
+                    text = _scrub_secret_in_text(text, part)
+    text = _JWT_IN_TEXT.sub(lambda match: redact_secret_for_display(match.group(0)), text)
+    return text
+
+
 def finding_display_value(candidate: SensitiveCandidate) -> str | None:
     """Display value for a confirmed finding: source content, never metadata labels."""
     secret = source_derived_secret_value(candidate)

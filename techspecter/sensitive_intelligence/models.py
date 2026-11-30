@@ -59,6 +59,22 @@ class ConfidenceLevel(StrEnum):
     LOW = "low"
 
 
+class DetectionPath(StrEnum):
+    """Which production pipeline produced a sensitive-related finding."""
+
+    SENSITIVE_INTELLIGENCE_ENGINE = "sensitive_intelligence_engine"
+    ANALYSIS_ARTIFACT_PIPELINE = "analysis_artifact_pipeline"
+
+
+class ValidationStatus(StrEnum):
+    """Whether a finding passed the SI candidate-validation spine."""
+
+    CONFIRMED = "confirmed"
+    UNVALIDATED = "unvalidated"
+    CANDIDATE_ONLY = "candidate_only"
+    REJECTED = "rejected"
+
+
 class FindingLocation(TechSpecterModel):
     """Location of a finding within a source asset."""
 
@@ -94,6 +110,12 @@ class SensitiveFindingRecord(TechSpecterModel):
     relative_paths: list[str] = Field(default_factory=list)
     occurrence_count: int = 1
     detected_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    detection_path: DetectionPath = DetectionPath.SENSITIVE_INTELLIGENCE_ENGINE
+    validation_status: ValidationStatus = ValidationStatus.CONFIRMED
+    positive_evidence: list[str] = Field(default_factory=list)
+    negative_evidence: list[str] = Field(default_factory=list)
+    correlation_ids: list[str] = Field(default_factory=list)
+    correlation_types: list[str] = Field(default_factory=list)
 
 
 class SensitiveIntelligenceSummary(TechSpecterModel):

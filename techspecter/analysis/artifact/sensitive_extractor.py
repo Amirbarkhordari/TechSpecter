@@ -186,6 +186,12 @@ class SensitiveArtifactExtractor:
                     seen.add(key)
                     start = max(0, match.start() - 20)
                     end = min(len(content), match.end() + 20)
+                    raw_snippet = content[start:end]
+                    # Secret-category snippets must not retain raw payloads (SI-R1).
+                    if category == "secret":
+                        snippet = f"{artifact_type} context [redacted]"
+                    else:
+                        snippet = raw_snippet
                     references.append(
                         ArtifactReference(
                             artifact_type=artifact_type,
@@ -193,8 +199,8 @@ class SensitiveArtifactExtractor:
                             value=value,
                             source=text_source.source,
                             location=text_source.location,
-                            snippet=content[start:end],
-                            metadata={"redacted": True},
+                            snippet=snippet,
+                            metadata={"redacted": category == "secret"},
                         ),
                     )
         return references
@@ -221,7 +227,7 @@ class SensitiveArtifactExtractor:
                     value="high-entropy-token [redacted]",
                     source=text_source.source,
                     location=text_source.location,
-                    snippet=match.group(0)[:80] + "...",
+                    snippet="high-entropy-token context [redacted]",
                     metadata={"redacted": True, "entropy": round(_shannon_entropy(token), 2)},
                 ),
             )

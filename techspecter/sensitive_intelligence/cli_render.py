@@ -161,9 +161,10 @@ def render_grouped_findings(
 def _render_compact_finding(finding: SensitiveFindingRecord, *, console: Console) -> None:
     source = finding.source_files[0] if finding.source_files else "-"
     value = normalize_display_value(finding.matched_value)
+    status = finding.validation_status.value
     console.print(
         f"  [{finding.severity.value}] {finding.subtype} "
-        f"({finding.confidence:.0f}%) — {value} — {source}"
+        f"({finding.confidence:.0f}%, {status}) — {value} — {source}"
     )
     if finding.occurrence_count > 1:
         files = ", ".join(finding.source_files[:3])
@@ -180,6 +181,12 @@ def render_detail_block(finding: SensitiveFindingRecord, *, console: Console) ->
     print_label_value(
         console, "Category:", CATEGORY_LABELS.get(finding.category, finding.category.value)
     )
+    print_label_value(console, "Detection Path:", finding.detection_path.value)
+    print_label_value(console, "Validation Status:", finding.validation_status.value)
+    if finding.positive_evidence:
+        print_label_value(console, "Positive Evidence:", ", ".join(finding.positive_evidence[:8]))
+    if finding.negative_evidence:
+        print_label_value(console, "Negative Evidence:", ", ".join(finding.negative_evidence[:8]))
     print_label_value(console, "What:", finding.description or finding.subtype)
     source = finding.source_files[0] if finding.source_files else "-"
     rel_path = finding.relative_paths[0] if finding.relative_paths else source

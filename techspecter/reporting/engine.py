@@ -365,6 +365,9 @@ def _map_finding(finding: Finding) -> ReportFinding:
         )
         for item in finding.evidence
     ]
+    metadata = dict(finding.metadata)
+    detection_path = metadata.get("detection_path")
+    validation_status = metadata.get("validation_status")
     return ReportFinding(
         id=finding.id,
         analyzer=finding.analyzer,
@@ -376,7 +379,9 @@ def _map_finding(finding: Finding) -> ReportFinding:
         location=finding.location,
         recommendation=finding.recommendation,
         evidence=evidence,
-        metadata=dict(finding.metadata),
+        metadata=metadata,
+        detection_path=str(detection_path) if detection_path is not None else None,
+        validation_status=str(validation_status) if validation_status is not None else None,
     )
 
 
