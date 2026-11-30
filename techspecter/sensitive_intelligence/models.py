@@ -140,6 +140,10 @@ class SensitiveIntelligenceSummary(TechSpecterModel):
     informational_severity: int = 0
     total_findings: int = 0
     assets_analyzed: int = 0
+    # SI-R7 optional scan accounting (defaults preserve JSON consumers).
+    assets_truncated: int = 0
+    assets_skipped: int = 0
+    snippets_deduped: int = 0
 
 
 class SensitiveIntelligenceReport(TechSpecterModel):
@@ -150,3 +154,7 @@ class SensitiveIntelligenceReport(TechSpecterModel):
     summary: SensitiveIntelligenceSummary = Field(default_factory=SensitiveIntelligenceSummary)
     elapsed_ms: float = 0.0
     generated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
+    # SI-R7: explicit completeness — partial means size guards truncated/skipped work.
+    scan_completeness: str = "complete"
+    scan_diagnostics: list[str] = Field(default_factory=list)
+    work_metrics: dict[str, int] = Field(default_factory=dict)

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import logging
 import time
 from dataclasses import dataclass, field
@@ -27,6 +26,12 @@ from techspecter.sensitive_intelligence.models import (
 )
 from techspecter.sensitive_intelligence.object_membership import stamp_object_membership
 from techspecter.sensitive_intelligence.registry import DetectorRegistry
+from techspecter.sensitive_intelligence.scan_bounds import (
+    MAX_UNIQUE_SNIPPETS_PER_ASSET,
+    ScanBoundsState,
+    prepare_scan_content,
+)
+from techspecter.sensitive_intelligence.scan_work_index import ScanWorkIndex, content_digest
 from techspecter.sensitive_intelligence.sourcemap_provenance import (
     build_sourcemap_links,
     provenance_group_id,
@@ -63,6 +68,8 @@ class SensitiveIntelligenceEngine:
         assets = collect_text_assets(discovery)
         tracker = FindingTracker()
         candidate_stats = {"confirmed": 0, "rejected": 0, "candidate_only": 0}
+        bounds = ScanBoundsState()
+        work_index = ScanWorkIndex(state=bounds)
 
         logger.info(
             "Sensitive intelligence starting for %s: %d textual assets",
@@ -74,9 +81,21 @@ class SensitiveIntelligenceEngine:
         all_candidates = []
 
         for asset in assets:
+            work_index.reset_for_next_asset()
+            asset_label = asset.filename or asset.url or "asset"
+            prepared = prepare_scan_content(
+                asset.content,
+                asset_label=asset_label,
+                state=bounds,
+            )
+            if prepared is None:
+                bounds.assets_skipped += 1
+                bounds.note(f"skipped empty asset ({asset_label})")
+                continue
+
+            bounds.assets_analyzed += 1
             asset_scope = resolve_asset_scope(asset.url, target_url=target_url)
             asset_scope_key = scope_key(asset_scope)
-            # Cross-asset pairing only when the asset host exactly matches the target.
             target_scope = resolve_asset_scope(target_url, target_url=target_url)
             cross_asset_scope = (
                 asset_scope_key
@@ -87,16 +106,23 @@ class SensitiveIntelligenceEngine:
             )
             prov_group = provenance_group_id(asset.url, sourcemap_links)
 
-            # Accumulate body + structural snippets into one per-asset batch so
-            # same-asset pairs are not fragmented across scan targets (SI-R5).
+            # Body first, then structural snippets (exact-digest dedupe within asset).
+            raw_snippets = extract_javascript_config_snippets(prepared)
+            scan_targets = _dedupe_scan_targets(
+                prepared,
+                raw_snippets,
+                state=bounds,
+            )
+
             asset_batch = []
-            scan_targets = [asset.content, *extract_javascript_config_snippets(asset.content)]
             for content in scan_targets:
-                content_digest = hashlib.sha256(
-                    content.encode("utf-8", errors="replace"),
-                ).hexdigest()[:16]
+                digest = content_digest(content)
+                if work_index.already_scanned(digest):
+                    bounds.scan_targets_skipped_duplicate += 1
+                    continue
+                work_index.mark_scanned(digest)
                 for detector in self.registry.all():
-                    for match in detector.detect(content):
+                    for match in work_index.detect(detector, content, digest=digest):
                         candidate = self.validator.validate_match(
                             match,
                             detector_id=detector.detector_id,
@@ -104,10 +130,10 @@ class SensitiveIntelligenceEngine:
                         )
                         candidate.target_scope_id = cross_asset_scope
                         candidate.provenance_group_id = prov_group
-                        candidate.scan_content_digest = content_digest
+                        candidate.scan_content_digest = digest
                         asset_batch.append(candidate)
 
-            stamp_object_membership(asset_batch, asset.content)
+            stamp_object_membership(asset_batch, prepared)
             all_candidates.extend(asset_batch)
 
         correlations = self.correlator.correlate(
@@ -142,7 +168,13 @@ class SensitiveIntelligenceEngine:
             tracker.all(),
             key=lambda item: (-_severity_rank(item.severity), -item.confidence, item.subtype),
         )
-        summary = _build_summary(findings, assets_analyzed=len(assets))
+        summary = _build_summary(
+            findings,
+            assets_analyzed=bounds.assets_analyzed,
+            assets_truncated=bounds.assets_truncated,
+            assets_skipped=bounds.assets_skipped,
+            snippets_deduped=bounds.snippets_deduped,
+        )
         elapsed_ms = (time.perf_counter() - started) * 1000
 
         report = SensitiveIntelligenceReport(
@@ -151,19 +183,65 @@ class SensitiveIntelligenceEngine:
             summary=summary,
             elapsed_ms=elapsed_ms,
             generated_at=datetime.now(tz=UTC),
+            scan_completeness=bounds.completeness.value,
+            scan_diagnostics=list(bounds.diagnostics),
+            work_metrics={
+                "detector_invocations": bounds.detector_invocations,
+                "detector_cache_hits": bounds.detector_cache_hits,
+                "scan_targets_skipped_duplicate": bounds.scan_targets_skipped_duplicate,
+                "snippets_deduped": bounds.snippets_deduped,
+                "assets_truncated": bounds.assets_truncated,
+                "assets_skipped": bounds.assets_skipped,
+            },
         )
         logger.info(
             "Sensitive intelligence complete for %s: %d findings from %d assets "
-            "(%.0f ms; confirmed=%d rejected=%d candidate_only=%d)",
+            "(%.0f ms; confirmed=%d rejected=%d candidate_only=%d; "
+            "completeness=%s detect_calls=%d cache_hits=%d)",
             target_url,
             summary.total_findings,
-            len(assets),
+            bounds.assets_analyzed,
             elapsed_ms,
             candidate_stats["confirmed"],
             candidate_stats["rejected"],
             candidate_stats["candidate_only"],
+            bounds.completeness.value,
+            bounds.detector_invocations,
+            bounds.detector_cache_hits,
         )
         return report
+
+
+def _dedupe_scan_targets(
+    body: str,
+    snippets: list[str],
+    *,
+    state: ScanBoundsState,
+) -> list[str]:
+    """Prefer full body, then unique snippet digests (cap unique snippets)."""
+    targets: list[str] = []
+    seen: set[str] = set()
+    body_digest = content_digest(body)
+    seen.add(body_digest)
+    targets.append(body)
+
+    unique_snippets = 0
+    for snippet in snippets:
+        if not snippet or not snippet.strip():
+            continue
+        digest = content_digest(snippet)
+        if digest in seen:
+            state.snippets_deduped += 1
+            continue
+        if unique_snippets >= MAX_UNIQUE_SNIPPETS_PER_ASSET:
+            state.mark_partial(
+                f"snippet unique-cap reached ({MAX_UNIQUE_SNIPPETS_PER_ASSET})",
+            )
+            break
+        seen.add(digest)
+        targets.append(snippet)
+        unique_snippets += 1
+    return targets
 
 
 def _record_candidate_stat(stats: dict[str, int], state: ValidationState) -> None:
@@ -179,8 +257,16 @@ def _build_summary(
     findings: list[SensitiveFindingRecord],
     *,
     assets_analyzed: int,
+    assets_truncated: int = 0,
+    assets_skipped: int = 0,
+    snippets_deduped: int = 0,
 ) -> SensitiveIntelligenceSummary:
-    summary = SensitiveIntelligenceSummary(assets_analyzed=assets_analyzed)
+    summary = SensitiveIntelligenceSummary(
+        assets_analyzed=assets_analyzed,
+        assets_truncated=assets_truncated,
+        assets_skipped=assets_skipped,
+        snippets_deduped=snippets_deduped,
+    )
     for item in findings:
         summary.total_findings += 1
         if item.severity == SeverityLevel.CRITICAL:

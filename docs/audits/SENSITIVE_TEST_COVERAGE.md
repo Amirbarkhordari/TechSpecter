@@ -22,6 +22,7 @@ Related: [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) · [
 | `tests/test_sensitive_correlation_policies.py` | Five correlation types + policies + severity | 10 | Unit / regression |
 | `tests/test_sensitive_correlation_expansion.py` | SI-R5 cross-asset / object / source-map correlation | ~25 | Unit / regression |
 | `tests/test_sensitive_dataflow_light.py` | SI-R6 experimental dataflow-light (flag, alias, concat) | ~33 | Unit / regression |
+| `tests/test_sensitive_performance.py` | SI-R7 scan dedupe, bounds, metrics, benchmark smoke | ~13 | Unit / smoke |
 | `tests/test_sensitive_final_regression.py` | FP/TP corpus, correlation matrix, provenance, NODE_ENV | ~68 (parametrized) | Regression |
 | `tests/test_generic_sensitive_evidence_contracts.py` | Metadata vs value contracts | 20 | Contract / regression |
 | `tests/test_sensitive_extractor.py` | Artifact extractor secrets/build/debug | 2 | Unit (parallel path) |

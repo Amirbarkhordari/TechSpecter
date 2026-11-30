@@ -4,7 +4,7 @@
 |---|---|
 | Based on audit | [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) |
 | Date | 2026-11-29 |
-| Status | SI-R1…SI-R6 implemented on `feature/sensitive-intelligence-si-r6` (2026-11-30); SI-R6 experimental/default-off; later phases remain proposed |
+| Status | SI-R1…SI-R7 implemented on `feature/sensitive-intelligence-si-r7` (2026-11-30); SI-R6 experimental/default-off; later phases remain proposed |
 
 Priority order: correctness → FP reduction without FN increase → coverage → context/value intelligence → correlation → provenance/reporting → performance → maintainability.
 
@@ -200,23 +200,31 @@ Priority order: correctness → FP reduction without FN increase → coverage �
 
 ## Phase SI-R7 — Performance and Scalability
 
+**Status: Implemented** on `feature/sensitive-intelligence-si-r7` (2026-11-30).
+
 **Objective:** Bound cost of multi-detector full-content scans on large bundles.
 
-**Problems addressed:** Every detector scans every asset + JS snippets; O(detectors × content); correlation O(n²) within asset batch.
+**Problems addressed:** Every detector scans every asset + JS snippets; O(detectors × content); correlation O(n²) within asset batch; overlapping identical snippets.
 
-**Affected modules:** `engine.py`, detectors, optional caching.
+**Affected modules (as shipped):** `engine.py`, `scan_work_index.py`, `scan_bounds.py`, `candidates/correlation.py` (same-asset budgets), `models.py` (completeness/metrics), `benchmark.py`, `tests/test_sensitive_performance.py`.
 
-**Architectural changes:** Shared match index / single-pass rule engine; snippet dedupe; size guards; optional parallel asset-level execution with deterministic merge.
+**Architectural changes (as shipped):**
+- Per-asset content-digest scan-target dedupe (body preferred; identical snippets skipped).
+- `ScanWorkIndex`: asset-scoped `(detector_id, digest)` detect cache; reset between assets.
+- Size guards: truncate scan targets above 2_000_000 chars; unique-snippet cap; explicit `scan_completeness` / diagnostics (never silent).
+- Same-asset correlation role/pair budgets (`MAX_SAME_ASSET_PER_ROLE=100`, `MAX_SAME_ASSET_PAIRS=500`, DB triples 200).
+- **No** cross-asset/target persistent cache; **no** parallelism (sequential retained after smoke measurements).
+- SI-R6 flag remains default-off.
 
-**Required tests:** Large fixture timing smoke (relative); correctness unchanged.
+**Required tests:** `tests/test_sensitive_performance.py` + harness `python -m techspecter.sensitive_intelligence.benchmark`.
 
-**Acceptance criteria:** No detection regressions on 193-test suite; documented performance smoke.
+**Acceptance criteria:** Measured work reduction via `work_metrics`; no SI-R1…R6 detection regressions; full pytest green.
 
-**Regression risks:** Race conditions if parallelized incorrectly.
+**Regression risks:** Aggressive snippet caps → mitigated by always scanning full body first + partial status.
 
-**Dependencies:** Prefer after SI-R4/R5 stabilize behavior.
+**Dependencies:** SI-R5/R6 preserved.
 
-**Deliverables:** Engine optimizations + smoke benchmark harness.
+**Deliverables:** Engine optimizations + smoke benchmark harness + docs.
 
 **Complexity:** Medium–High.
 

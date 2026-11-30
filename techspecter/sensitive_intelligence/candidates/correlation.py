@@ -36,6 +36,10 @@ _MAX_LINE_DISTANCE = 8
 MAX_CROSS_ASSET_PER_ROLE = 50
 MAX_CROSS_ASSET_PAIRS = 200
 MAX_SOURCEMAP_PAIRS = 200
+# SI-R7: bound same-asset role lists / pair evaluation (role-bucketed, not global N²).
+MAX_SAME_ASSET_PER_ROLE = 100
+MAX_SAME_ASSET_PAIRS = 500
+MAX_DATABASE_SET_TRIPLES = 200
 
 _BLOCKING_NEGATIVES = frozenset(
     {
@@ -293,12 +297,18 @@ class CandidateCorrelator:
         # Token↔Authorization requires overlapping values; keep same-asset only.
         if allow_cross_asset:
             return []
-        tokens = [
-            item
-            for item in candidates
-            if _rule(item) in _TOKEN_RULES and _rule(item) != "bearer-token"
-        ]
-        auths = [item for item in candidates if _rule(item) in _AUTH_RULES]
+        tokens = _limit_role(
+            [
+                item
+                for item in candidates
+                if _rule(item) in _TOKEN_RULES and _rule(item) != "bearer-token"
+            ],
+            allow_cross_asset=False,
+        )
+        auths = _limit_role(
+            [item for item in candidates if _rule(item) in _AUTH_RULES],
+            allow_cross_asset=False,
+        )
         return self._pair_correlations(
             tokens,
             auths,
@@ -323,9 +333,18 @@ class CandidateCorrelator:
     ) -> list[SensitiveCorrelation]:
         if allow_cross_asset:
             return []
-        hosts = [item for item in candidates if _rule(item) in _DB_HOST_RULES]
-        users = [item for item in candidates if _rule(item) in _DB_USER_RULES]
-        passwords = [item for item in candidates if _rule(item) in _DB_PASSWORD_RULES]
+        hosts = _limit_role(
+            [item for item in candidates if _rule(item) in _DB_HOST_RULES],
+            allow_cross_asset=False,
+        )
+        users = _limit_role(
+            [item for item in candidates if _rule(item) in _DB_USER_RULES],
+            allow_cross_asset=False,
+        )
+        passwords = _limit_role(
+            [item for item in candidates if _rule(item) in _DB_PASSWORD_RULES],
+            allow_cross_asset=False,
+        )
         uris = [item for item in candidates if _rule(item) in _DB_URI_RULES]
         results: list[SensitiveCorrelation] = []
 
@@ -350,9 +369,12 @@ class CandidateCorrelator:
                 ),
             )
 
+        triple_count = 0
         for host in hosts:
             for user in users:
                 for password in passwords:
+                    if triple_count >= MAX_DATABASE_SET_TRIPLES:
+                        return results
                     scope = _relationship_scope(host, user, allow_cross_asset=False)
                     if scope is None:
                         continue
@@ -372,6 +394,7 @@ class CandidateCorrelator:
                     confirmed = _is_secret_eligible(password, allow_provider_override=False)
                     if _has_blocking(password) and not _has_provider(password):
                         confirmed = False
+                    triple_count += 1
                     results.append(
                         _build_correlation(
                             correlation_type=CorrelationType.DATABASE_CREDENTIAL_SET,
@@ -489,7 +512,7 @@ class CandidateCorrelator:
         require_overlapping_values: bool = False,
     ) -> list[SensitiveCorrelation]:
         results: list[SensitiveCorrelation] = []
-        pair_budget = MAX_CROSS_ASSET_PAIRS if allow_cross_asset else 10_000
+        pair_budget = MAX_CROSS_ASSET_PAIRS if allow_cross_asset else MAX_SAME_ASSET_PAIRS
         for left in lefts:
             for right in rights:
                 if len(results) >= pair_budget:
@@ -570,9 +593,8 @@ def _limit_role(
     items: list[SensitiveCandidate],
     allow_cross_asset: bool,
 ) -> list[SensitiveCandidate]:
-    if not allow_cross_asset:
-        return items
-    # Deterministic trim for cross-asset budgets.
+    # Deterministic trim for both same-asset and cross-asset role buckets (SI-R7).
+    limit = MAX_CROSS_ASSET_PER_ROLE if allow_cross_asset else MAX_SAME_ASSET_PER_ROLE
     ordered = sorted(
         items,
         key=lambda item: (
@@ -581,7 +603,7 @@ def _limit_role(
             item.candidate_id,
         ),
     )
-    return ordered[:MAX_CROSS_ASSET_PER_ROLE]
+    return ordered[:limit]
 
 
 def _rule(candidate: SensitiveCandidate) -> str:

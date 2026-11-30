@@ -320,7 +320,25 @@ Evidence: `LOCAL_LITERAL_ALIAS` / `LOCAL_ALIAS_CONCAT` (weaker alone). Candidate
 
 **Tests:** `tests/test_sensitive_dataflow_light.py` (M7 alias; M2 incomplete concat still rejected).
 
-**Deferred:** full JS scope/AST, interprocedural/dataflow across modules (SI-R7/R8 cleanup).
+**Deferred:** full JS scope/AST, interprocedural/dataflow across modules (SI-R8 cleanup).
+
+### Performance and scalability (SI-R7)
+
+SI-R7 bounds multi-detector scan cost without weakening detection or validation.
+
+| Mechanism | Behavior |
+|---|---|
+| Scan-target digest dedupe | Within one asset, identical body/snippet blobs are scanned once (body first) |
+| `ScanWorkIndex` | Caches `detector.detect` by `(detector_id, digest)` for one asset only; cleared per asset |
+| Size guards | Max scan target 2_000_000 chars (truncate + `scan_completeness=partial`); unique snippet cap 96 |
+| Correlation budgets | Same-asset role lists ≤100, pairs ≤500; DB triples ≤200; cross-asset budgets unchanged |
+| Parallelism | **Not implemented** — sequential asset processing retained |
+
+Reports expose additive fields: `scan_completeness`, `scan_diagnostics`, `work_metrics` (`detector_invocations`, `snippets_deduped`, …). Candidate validation remains mandatory. SI-R6 stays default-off.
+
+**Benchmark:** `python -m techspecter.sensitive_intelligence.benchmark` (synthetic fixtures; relative timings; no absolute CI thresholds).
+
+**Tests:** `tests/test_sensitive_performance.py`.
 
 ## Validation
 
