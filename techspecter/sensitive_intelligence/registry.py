@@ -5,8 +5,10 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from techspecter.sensitive_intelligence.detectors.base import BaseSensitiveDetector
+from techspecter.sensitive_intelligence.detectors.concat_secrets import ConcatSecretDetector
 from techspecter.sensitive_intelligence.detectors.domains import DomainDetector
 from techspecter.sensitive_intelligence.detectors.emails import EmailDetector
+from techspecter.sensitive_intelligence.detectors.encoded_secrets import EncodedSecretDetector
 from techspecter.sensitive_intelligence.detectors.entropy_secrets import EntropySecretDetector
 from techspecter.sensitive_intelligence.detectors.ips import IpDetector
 from techspecter.sensitive_intelligence.detectors.phones import PhoneDetector
@@ -46,6 +48,8 @@ def default_detectors() -> list[BaseSensitiveDetector]:
             category=RuleCategory.DEVELOPER_ARTIFACTS,
             engine=engine,
         ),
+        EncodedSecretDetector(),
+        ConcatSecretDetector(),
         EntropySecretDetector(),
         EmailDetector(),
         PhoneDetector(),

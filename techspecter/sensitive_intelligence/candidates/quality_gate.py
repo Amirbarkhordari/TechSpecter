@@ -45,6 +45,8 @@ _STRUCTURED_BLOCKERS = frozenset(
         NegativeEvidence.HTML_ATTRIBUTE,
         NegativeEvidence.SELF_REFERENCE,
         NegativeEvidence.GENERATED_TEMPLATE,
+        NegativeEvidence.PLACEHOLDER_VALUE,
+        NegativeEvidence.EXAMPLE_VALUE,
     },
 )
 

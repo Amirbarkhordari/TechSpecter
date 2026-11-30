@@ -9,7 +9,7 @@
 | Document purpose | Canonical engineering reference for architecture, engines, history, testing, CLI, and operational behavior |
 | Last updated | 2026-11-30 |
 | Documentation version | 1.2.0 |
-| Current project status | **v1.0.0-rc1** (release candidate); SI-R3 context intelligence on `feature/sensitive-intelligence-si-r3` (verify with `git rev-parse HEAD`) |
+| Current project status | **v1.0.0-rc1** (release candidate); SI-R4 detection coverage on `feature/sensitive-intelligence-si-r4` (verify with `git rev-parse HEAD`) |
 | Source of truth | This document is the living engineering source of truth. Topic docs under `docs/` remain useful deep-dives. `README.md` remains the public-facing introduction. Implementation in `techspecter/` always supersedes outdated prose. Deep subsystem audits live under `docs/audits/` and are referenced below — they do not replace this document. |
 
 ---
@@ -965,7 +965,9 @@ Use the 2026-11-29 audit set under `docs/audits/` as the verified implementation
 
 **SI-R2 (False-Positive Hardening for Config Heuristics) is implemented** (commit `076f25a` on `feature/sensitive-intelligence-si-r2`): reusable IP/hostname classification, multi-signal confirmation for infrastructure config rules, CDN/public demotion.
 
-**SI-R3 (Context Intelligence Beyond ±30 Character Snippets) is implemented** on `feature/sensitive-intelligence-si-r3`: bounded expandable evidence windows (`context_window.py`), balanced JS/JSON object extraction (`structural.py`), improved `javascript_intel` for nested/minified/`__NEXT_DATA__`, structural evidence enums, and corpus in `tests/test_sensitive_context_intelligence.py` (incl. M1/M2/M9). Context extraction does **not** equal confirmation. See `docs/SENSITIVE_INTELLIGENCE.md` and `docs/audits/SENSITIVE_INTELLIGENCE_ROADMAP.md`. Later roadmap phases remain proposed only.
+**SI-R3 (Context Intelligence Beyond ±30 Character Snippets) is implemented** (commit `8550bf3` on `feature/sensitive-intelligence-si-r3`): bounded evidence windows, structural JS/JSON extraction, nested/minified/`__NEXT_DATA__` handling.
+
+**SI-R4 (Detection Coverage Expansion) is implemented** on `feature/sensitive-intelligence-si-r4`: justified provider formats (SendGrid/Shopify/npm/HF/DigitalOcean + Stripe rk_/whsec_, OpenAI sk-proj-, Slack xoxe-, AWS ASIA), bounded encoded-secret decode, conservative same-expression concat, entropy UUID/hash exclusions, and corpus in `tests/test_sensitive_detection_coverage.py`. Candidate validation remains mandatory. See `docs/SENSITIVE_INTELLIGENCE.md` and `docs/audits/SENSITIVE_INTELLIGENCE_ROADMAP.md`. Later roadmap phases remain proposed only.
 
 ---
 

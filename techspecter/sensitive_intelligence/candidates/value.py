@@ -43,15 +43,25 @@ _PROVIDER_PREFIXES = (
     "sk_test_",
     "rk_live_",
     "rk_test_",
+    "whsec_",
     "xoxb-",
     "xoxp-",
     "xoxa-",
     "xoxr-",
+    "xoxe-",
+    "xoxs-",
     "aiza",
     "sk-ant-",
+    "sk-proj-",
     "sk-",
     "glpat-",
     "sg.",
+    "shpat_",
+    "shpca_",
+    "shpss_",
+    "npm_",
+    "hf_",
+    "dop_v1_",
 )
 
 _WEAK_GENERIC_EXTRA = frozenset(
@@ -75,9 +85,9 @@ class ValueAnalyzer:
 
     def analyze(self, candidate: SensitiveCandidate) -> SensitiveCandidate:
         """Annotate candidate with value-based evidence (mutates and returns)."""
-        if candidate.subtype == "correlated-credentials" or (
-            candidate.subtype or ""
-        ).startswith("correlated-"):
+        if candidate.subtype == "correlated-credentials" or (candidate.subtype or "").startswith(
+            "correlated-"
+        ):
             return self._analyze_pair(candidate)
 
         value = candidate.analysis_value
@@ -104,7 +114,9 @@ class ValueAnalyzer:
             _add_negative(candidate, NegativeEvidence.GENERATED_TEMPLATE)
             candidate.value_strength = ValueStrength.PLACEHOLDER
 
-        if is_runtime_reference(stripped) and not _looks_like_structured_secret(stripped, candidate):
+        if is_runtime_reference(stripped) and not _looks_like_structured_secret(
+            stripped, candidate
+        ):
             _add_negative(candidate, NegativeEvidence.RUNTIME_REFERENCE)
             candidate.value_strength = ValueStrength.RUNTIME
 
@@ -159,8 +171,12 @@ class ValueAnalyzer:
             _add_positive(candidate, PositiveEvidence.STATIC_LITERAL)
 
         if candidate.value_strength == ValueStrength.UNKNOWN:
-            candidate.value_strength = ValueStrength.WEAK if _is_weak_generic(stripped) else (
-                ValueStrength.REALISTIC if _looks_realistic(stripped) else ValueStrength.UNKNOWN
+            candidate.value_strength = (
+                ValueStrength.WEAK
+                if _is_weak_generic(stripped)
+                else (
+                    ValueStrength.REALISTIC if _looks_realistic(stripped) else ValueStrength.UNKNOWN
+                )
             )
         return candidate
 

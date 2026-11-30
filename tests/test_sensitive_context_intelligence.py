@@ -326,10 +326,13 @@ def test_m1_static_literal_secret_remains_detectable() -> None:
 
 
 def test_m2_concatenated_string_secret_behavior() -> None:
-    """M2: Concatenated fragments must not invent a confirmed secret value."""
-    content = 'const key = "sk_" + "live_ABCDEFGHIJKLMNOPQRSTUVWXYZ012345";'
+    """M2: Incomplete concatenations must not invent a confirmed secret value.
+
+    SI-R4 may confirm same-expression joins that form a complete known provider
+    shape; incomplete joins remain non-confirming.
+    """
+    content = 'const key = "sk_" + "live_SHORT";'
     report = _report(content)
-    # Fragments alone must not become a confirmed provider secret.
     assert "stripe-secret-key" not in _subtypes(report)
 
 

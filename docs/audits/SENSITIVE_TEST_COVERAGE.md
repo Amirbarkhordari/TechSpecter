@@ -137,7 +137,7 @@ Also related (not in the 193 count above, but SI-adjacent): fingerprint CLI disp
 | M3 | Unicode / `\uXXXX` escaped secret | Decoding gap |
 | M4 | Secret only in source-map original content with bundle duplicate | Dedup + provenance |
 | M5 | Cross-file username + password (adjacent assets) | Correlation is same-asset only |
-| M6 | Custom API key prefix unknown to catalog | Coverage gap |
+| M6 | Custom API key prefix unknown to catalog | **Partial SI-R4** — documented prefixes added; unknown custom prefixes still rely on entropy/`generic-api-key` |
 | M7 | Intermediate variable assignment `const x = "secret"; password = x` | No dataflow |
 | M8 | SI engine vs SecretPatternAnalyzer disagreement on same content | Dual-path consistency |
 | M9 | Large minified single-line file (performance + line numbers) | **SI-R3 covered** — `test_m9_large_minified_single_line_preserves_line_provenance` |

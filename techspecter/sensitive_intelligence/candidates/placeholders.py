@@ -98,6 +98,12 @@ _WEAK_PASSWORD_STEM = re.compile(
     r"^(?:password|passwd|pwd|secret|token|apikey|api_key)(?:\d{0,4}|123|!+)?$",
     re.I,
 )
+# Avoid bare "example" — AWS documentation sample keys end with EXAMPLE.
+_PROVIDER_DOC_MARKER = re.compile(
+    r"(?:changeme|change_me|placeholder|exampleexample|samplesample|"
+    r"dummy|fake|redacted|your[_-]?(?:token|secret|key|password))",
+    re.I,
+)
 
 
 def normalize_placeholder_token(value: str) -> str:
@@ -157,7 +163,8 @@ def is_placeholder_value(value: str | None) -> bool:
         return True
     if _WEAK_PASSWORD_STEM.fullmatch(normalized):
         return True
-    return False
+    # Provider-prefixed documentation tokens often embed these markers in the body.
+    return bool(_PROVIDER_DOC_MARKER.search(normalized))
 
 
 def is_example_value(value: str | None) -> bool:
@@ -168,6 +175,6 @@ def is_example_value(value: str | None) -> bool:
     return (
         normalized in {"example", "sample", "dummy", "fake"}
         or normalized.startswith(("example_", "sample_", "dummy_", "fake_"))
-        or "example" in normalized
-        and len(normalized) <= 24
+        or ("example" in normalized and len(normalized) <= 24)
+        or bool(_PROVIDER_DOC_MARKER.search(normalized))
     )

@@ -4,7 +4,7 @@
 |---|---|
 | Based on audit | [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) |
 | Date | 2026-11-29 |
-| Status | SI-R1 + SI-R2 + SI-R3 implemented on `feature/sensitive-intelligence-si-r3` (2026-11-30); later phases remain proposed |
+| Status | SI-R1…SI-R4 implemented on `feature/sensitive-intelligence-si-r4` (2026-11-30); later phases remain proposed |
 
 Priority order: correctness → FP reduction without FN increase → coverage → context/value intelligence → correlation → provenance/reporting → performance → maintainability.
 
@@ -105,23 +105,30 @@ Priority order: correctness → FP reduction without FN increase → coverage �
 
 ## Phase SI-R4 — Detection Coverage Expansion (Catalog + Formats)
 
+**Status: Implemented** on `feature/sensitive-intelligence-si-r4` (2026-11-30).
+
 **Objective:** Expand supported secret formats while keeping confirmation spine mandatory.
 
 **Problems addressed:** Custom prefixes, encoded forms, unfamiliar cloud tokens, split secrets.
 
-**Affected modules:** `rules/catalog.py`, `validators.py`, `entropy_secrets.py`, policies map.
+**Affected modules (as shipped):** `rules/catalog.py`, `rules/validators.py`, `known_shapes.py`, `encoding.py`, `concat_secrets.py`, `detectors/encoded_secrets.py`, `detectors/concat_secrets.py`, `detectors/entropy_secrets.py`, `candidates/policies.py`, `candidates/placeholders.py`, `candidates/validator.py` / `quality_gate.py`, `registry.py`.
 
-**Architectural changes:** Additive rules/validators; never confirm without spine; prefer provider-structured validators where possible.
+**Architectural changes (as shipped):**
+- Additive provider rules with offline validators (SendGrid, Shopify, npm, Hugging Face, DigitalOcean; Stripe rk_/whsec_; OpenAI sk-proj-; Slack xoxe-; AWS ASIA).
+- Bounded single-depth decode (base64 / URL / JSON-escape) only when decoded text matches a known shape.
+- Conservative same-expression string-literal concatenation for known shapes only (no variable dataflow).
+- Entropy exclusions for UUID/hash/build-id identifiers; placeholder/example bodies block structured confirmation.
+- Candidate validation spine remains mandatory for all new paths.
 
-**Required tests:** Per new rule TP + placeholder/runtime FP pairs.
+**Required tests:** `tests/test_sensitive_detection_coverage.py` (TP/FP/encoding/concat/entropy + SI-R1/R2/R3 checks).
 
 **Acceptance criteria:** Each new rule has TP/FP tests; no CRITICAL from placeholders.
 
-**Regression risks:** Generic pattern overmatch.
+**Regression risks:** Generic pattern overmatch (mitigated by validators + placeholder hard-block).
 
-**Dependencies:** SI-R3 helpful but not required.
+**Dependencies:** SI-R3 (preserved).
 
-**Deliverables:** Rule pack + tests.
+**Deliverables:** Rule pack + encoding/concat detectors + tests.
 
 **Complexity:** Medium (per rule Low–Medium).
 

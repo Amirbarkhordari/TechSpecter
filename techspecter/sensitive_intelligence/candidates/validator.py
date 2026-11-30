@@ -73,6 +73,7 @@ _STRUCTURED_RULES = frozenset(
         "google-api-key",
         "firebase-api-key",
         "stripe-secret-key",
+        "stripe-webhook-secret",
         "github-token",
         "gitlab-token",
         "azure-key",
@@ -81,6 +82,11 @@ _STRUCTURED_RULES = frozenset(
         "discord-token",
         "openai-key",
         "anthropic-key",
+        "sendgrid-key",
+        "shopify-token",
+        "npm-token",
+        "huggingface-token",
+        "digitalocean-token",
         "jwt-token",
         "private-key",
         "ssh-private-key",
@@ -305,22 +311,28 @@ class SensitiveCandidateValidator:
             NegativeEvidence.HTML_ATTRIBUTE,
             NegativeEvidence.SELF_REFERENCE,
             NegativeEvidence.GENERATED_TEMPLATE,
+            # Documentation/placeholder bodies must never become CRITICAL confirmations.
+            NegativeEvidence.PLACEHOLDER_VALUE,
+            NegativeEvidence.EXAMPLE_VALUE,
         }
-        # Provider/JWT/PEM formats remain authoritative over soft doc/test noise.
+        # Provider/JWT/PEM formats remain authoritative over soft doc/test noise,
+        # but never over empty/form shells or explicit placeholder/example values.
         if negatives & blocking and not (positives & _STRUCTURED_POSITIVES):
             candidate.validation_state = ValidationState.REJECTED
             candidate.rejection_reason = "structured_secret_negative_context"
             return
         if negatives & blocking and positives & _STRUCTURED_POSITIVES:
-            # Empty/form/self shells still win even for structured rules.
-            if negatives & {
+            hard = negatives & {
                 NegativeEvidence.EMPTY_VALUE,
                 NegativeEvidence.FORM_REFERENCE,
                 NegativeEvidence.FORM_FIELD,
                 NegativeEvidence.HTML_ATTRIBUTE,
                 NegativeEvidence.SELF_REFERENCE,
                 NegativeEvidence.GENERATED_TEMPLATE,
-            }:
+                NegativeEvidence.PLACEHOLDER_VALUE,
+                NegativeEvidence.EXAMPLE_VALUE,
+            }
+            if hard:
                 candidate.validation_state = ValidationState.REJECTED
                 candidate.rejection_reason = "structured_secret_negative_context"
                 return

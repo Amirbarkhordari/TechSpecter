@@ -17,6 +17,11 @@ _BASE64_SECRET = re.compile(
     r"(?:secret|key|token)\s*[:=]\s*['\"]([A-Za-z0-9+/]{40,}={0,2})['\"]",
     re.I,
 )
+_UUID_LIKE = re.compile(
+    r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+)
+_HEX_HASH_LIKE = re.compile(r"^(?:[0-9a-fA-F]{32}|[0-9a-fA-F]{40}|[0-9a-fA-F]{64})$")
+_BUILD_ID_LIKE = re.compile(r"^(?:build|sha|commit|rev)[-_]?[0-9a-fA-F]{7,40}$", re.I)
 
 
 class EntropySecretDetector(BaseSensitiveDetector):
@@ -37,6 +42,8 @@ class EntropySecretDetector(BaseSensitiveDetector):
         results: list[DetectorMatch] = []
         for match in _ENTROPY_PATTERN.finditer(content):
             token = match.group(1)
+            if _is_non_secret_identifier(token):
+                continue
             if _shannon_entropy(token) < self._entropy_threshold:
                 continue
             start = match.start()
@@ -67,6 +74,8 @@ class EntropySecretDetector(BaseSensitiveDetector):
             token = match.group(1)
             if not token.endswith("=") and len(token) < 48:
                 continue
+            if _is_non_secret_identifier(token):
+                continue
             if _shannon_entropy(token) < self._entropy_threshold:
                 continue
             start = match.start()
@@ -92,6 +101,16 @@ class EntropySecretDetector(BaseSensitiveDetector):
                 ),
             )
         return results
+
+
+def _is_non_secret_identifier(token: str) -> bool:
+    """Exclude UUIDs, common hashes, and build IDs from entropy confirmation path."""
+    value = token.strip()
+    return bool(
+        _UUID_LIKE.fullmatch(value)
+        or _HEX_HASH_LIKE.fullmatch(value)
+        or _BUILD_ID_LIKE.fullmatch(value)
+    )
 
 
 def shannon_entropy(value: str) -> float:

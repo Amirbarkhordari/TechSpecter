@@ -250,8 +250,35 @@ SI-R3 improves assignment/object understanding **without** a full JavaScript AST
 | ID | Scenario | Test | Status |
 |---|---|---|---|
 | M1 | Template interpolation vs static secret | `test_m1_template_literal_interpolation_not_confirmed`, `test_m1_static_literal_secret_remains_detectable` | Covered |
-| M2 | Concatenated `"sk_" + "live_..."` | `test_m2_concatenated_string_secret_behavior` | Covered (no invented confirmation) |
+| M2 | Concatenated `"sk_" + "live_..."` | `test_m2_concatenated_string_secret_behavior` | Covered (incomplete joins not confirmed; SI-R4 may confirm complete known shapes) |
 | M9 | Large minified single-line provenance | `test_m9_large_minified_single_line_preserves_line_provenance` | Covered |
+
+### Detection coverage expansion (SI-R4)
+
+SI-R4 adds narrowly scoped, documented provider formats and bounded reconstruction helpers. **Decode/concat/prefix recognition is not confirmation.**
+
+**New / extended catalog formats:**
+| Format | Notes |
+|---|---|
+| SendGrid `SG.….…` | New `sendgrid-key` + validator |
+| Shopify `shpat_` / `shpca_` / `shpss_` | New `shopify-token` |
+| npm `npm_` | New `npm-token` |
+| Hugging Face `hf_` | New `huggingface-token` |
+| DigitalOcean `dop_v1_` | New `digitalocean-token` |
+| Stripe `rk_(live\|test)_`, `whsec_` | Extended / new webhook rule |
+| OpenAI `sk-proj-…` | Extended beside legacy `T3BlbkFJ` shape |
+| Slack `xoxe-` | Extended charset class |
+| AWS `ASIA…` | Extended beside `AKIA` |
+
+**Encoding (bounded):** assignment-bound base64 / URL / JSON-escape decode, depth **1**, max encoded **8192** chars, max decoded **4096** chars; only emits when decoded text matches `known_shapes`.
+
+**Split secrets:** same-expression adjacent quoted literals only (`"a"+"b"`); max **4** fragments / **512** combined chars; no `process.env` / variable tracking (SI-R6).
+
+**Entropy:** still supporting evidence (MEDIUM ceiling via generic-token policy); UUID / hex hash / build-id assignments excluded.
+
+**Placeholder policy:** provider-prefixed documentation markers (`CHANGEME`, `PLACEHOLDER`, repeated `EXAMPLEEXAMPLE`, …) reject structured confirmation so placeholders do not become CRITICAL.
+
+**Deferred:** unrestricted dataflow (SI-R6), unicode-only M3 beyond JSON-escape, speculative custom prefixes without documented formats, live API validation.
 
 ## Validation
 
