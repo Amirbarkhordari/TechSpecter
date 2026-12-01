@@ -125,7 +125,7 @@ flowchart TB
 | Resource Discovery | Fetch HTML, discover JavaScript, collect metadata |
 | Asset Collection | Inventory and download linked scripts, styles, and static files |
 | Technology Detection | Match bundled signatures and optional external providers |
-| Sensitive Intelligence | Scan downloaded text for secrets and exposure indicators |
+| Sensitive Intelligence | Rule-engine secrets/credentials analysis with candidate validation (SI-R1…SI-R8 on `release/sensitive-intelligence-rc1`) |
 | Evidence Correlation | Attribute technologies and findings to source assets |
 | Reporting | Render CLI output or export structured reports |
 
@@ -387,7 +387,7 @@ More examples: [docs/QUICKSTART.md](docs/QUICKSTART.md)
 | `techspecter analyze <url>` | HTTP, header, cookie, and HTML analysis |
 | `techspecter metadata <url>` | robots.txt, sitemap, security.txt, and HTML metadata |
 | `techspecter artifacts <url>` | Cloud configs, API specs, and identity artifacts |
-| `techspecter sensitive-intelligence <url>` | Secret and sensitive-data analysis |
+| `techspecter sensitive-intelligence <url>` | Secret and sensitive-data analysis (`--enable-dataflow-light` opt-in) |
 | `techspecter sensitive <url>` | Legacy sensitive-data command |
 | `techspecter benchmark <url>` | Compare TechSpecter detection against Wappalyzer (requires Wappalyzer CLI) |
 | `techspecter doctor` | Installation and environment diagnostics |

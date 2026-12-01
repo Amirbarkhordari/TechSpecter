@@ -7,9 +7,9 @@
 | Project name | TechSpecter |
 | Repository | https://github.com/Amirbarkhordari/TechSpecter |
 | Document purpose | Canonical engineering reference for architecture, engines, history, testing, CLI, and operational behavior |
-| Last updated | 2026-11-30 |
-| Documentation version | 1.2.0 |
-| Current project status | **v1.0.0-rc1** (release candidate); SI-R8 legacy cleanup on `feature/sensitive-intelligence-si-r8` (verify with `git rev-parse HEAD`) |
+| Last updated | 2026-12-01 |
+| Documentation version | 1.2.1 |
+| Current project status | **v1.0.0-rc1** (release candidate); Sensitive Intelligence SI-R1…SI-R8 integrated on `release/sensitive-intelligence-rc1` (verify with `git rev-parse HEAD`) |
 | Source of truth | This document is the living engineering source of truth. Topic docs under `docs/` remain useful deep-dives. `README.md` remains the public-facing introduction. Implementation in `techspecter/` always supersedes outdated prose. Deep subsystem audits live under `docs/audits/` and are referenced below — they do not replace this document. |
 
 ---
@@ -975,7 +975,9 @@ Use the 2026-11-29 audit set under `docs/audits/` as the verified implementation
 
 **SI-R7 (Performance and Scalability) is implemented** on `feature/sensitive-intelligence-si-r7`: per-asset scan-target digest dedupe, `ScanWorkIndex` detect cache, size guards with explicit `scan_completeness`, bounded same-asset correlation budgets, and smoke harness `python -m techspecter.sensitive_intelligence.benchmark`. Sequential execution retained (no parallelism).
 
-**SI-R8 (Maintainability and Legacy Cleanup) is implemented** on `feature/sensitive-intelligence-si-r8`: removed unused legacy detectors (`secrets`/`credentials`/`comments`) and `correlator.py`; migrated basic tests to rule-engine detectors; production import-path isolation tests in `tests/test_sensitive_legacy_cleanup.py`; quarantined `FindingTracker.add_match`. The Sensitive Intelligence roadmap phases SI-R1…SI-R8 are complete on their feature branches (not merged to `main` by this work).
+**SI-R8 (Maintainability and Legacy Cleanup) is implemented** on `feature/sensitive-intelligence-si-r8`: removed unused legacy detectors (`secrets`/`credentials`/`comments`) and `correlator.py`; migrated basic tests to rule-engine detectors; production import-path isolation tests in `tests/test_sensitive_legacy_cleanup.py`; quarantined `FindingTracker.add_match`.
+
+**Sensitive Intelligence Release Candidate:** `release/sensitive-intelligence-rc1` integrates SI-R1…SI-R8 on the SI-R8 ancestry tip (`68d8480…` plus RC verification/docs/corpus). Version string remains `1.0.0rc1` / display `1.0.0-rc1`. Not merged to `main`; awaiting human release review.
 
 ---
 

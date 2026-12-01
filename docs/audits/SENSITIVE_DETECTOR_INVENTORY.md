@@ -114,6 +114,10 @@ Validators (`rules/validators.py`): `validate_jwt`, `validate_pem`, `validate_aw
 
 ---
 
+## Release Candidate note
+
+SI-R1…SI-R8 are integrated on `release/sensitive-intelligence-rc1` (product version `1.0.0-rc1`). Production detectors are rule-engine + specialized detectors only; legacy modules below remain removed.
+
 ## 3. Legacy Detectors (Removed in SI-R8)
 
 | detector_id | Class | Former file | Disposition |

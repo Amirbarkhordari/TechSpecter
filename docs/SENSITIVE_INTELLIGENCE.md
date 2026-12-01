@@ -419,6 +419,7 @@ The fingerprint command shows security-relevant findings only (secrets, credenti
 |-----------|----------|
 | `tests/test_sensitive_intelligence.py` | Rule-engine detectors, tracker dedupe, engine, export (SI-R8 migrated) |
 | `tests/test_sensitive_legacy_cleanup.py` | SI-R8 production path isolation / removed legacy modules |
+| `tests/test_sensitive_rc1_integration.py` | SI RC1 integrated synthetic E2E corpus (TP/FP/correlation/partial) |
 | `tests/test_sensitive_rule_engine.py` | Rule engine, validators, JS intel, correlation |
 | `tests/test_sensitive_candidate_validation.py` | Candidate spine confirmation / rejection |
 | `tests/test_sensitive_context_value_analysis.py` | Context and value analyzers |
@@ -430,8 +431,11 @@ The fingerprint command shows security-relevant findings only (secrets, credenti
 Run:
 
 ```bash
-python -m pytest tests/test_sensitive_intelligence.py tests/test_sensitive_rule_engine.py tests/test_sensitive_final_regression.py -v
+python -m pytest tests/test_sensitive_*.py tests/test_generic_sensitive_evidence_contracts.py -q
+python -m techspecter.sensitive_intelligence.benchmark
 ```
+
+**Release Candidate:** SI-R1…SI-R8 are integrated on `release/sensitive-intelligence-rc1` (product version remains `1.0.0-rc1`). Not merged to `main` until human release review.
 
 ### Real-world validation lessons (Phase 5 Step 5)
 
@@ -452,6 +456,9 @@ CLI: `techspecter sensitive-intelligence <url> [--json] [--output path]`.
 - Not every false positive class is eliminated; detector-specific edge cases remain
 - Dynamic runtime-only secrets and assets that cannot be downloaded are out of scope
 - Coverage is not universal across all technologies or configuration styles
+- Non-secret category evidence windows (e.g. `internal-hostname`) may retain adjacent literals; secret/credential categories sanitize evidence
+- SI-R7 unique-snippet caps can mark `scan_completeness=partial` on snippet-heavy assets
+- SI-R6 dataflow-light remains experimental and default-off
 
 ## Related docs
 

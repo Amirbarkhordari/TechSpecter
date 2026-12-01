@@ -4,7 +4,7 @@
 |---|---|
 | Based on audit | [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) |
 | Date | 2026-11-29 |
-| Status | SI-R1…SI-R7 implemented on `feature/sensitive-intelligence-si-r7` (2026-11-30); SI-R6 experimental/default-off; later phases remain proposed |
+| Status | **SI-R1…SI-R8 complete**; integrated Release Candidate on `release/sensitive-intelligence-rc1` (2026-12-01). SI-R6 remains experimental/default-off. Not merged to `main`. |
 
 Priority order: correctness → FP reduction without FN increase → coverage → context/value intelligence → correlation → provenance/reporting → performance → maintainability.
 

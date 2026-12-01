@@ -17,6 +17,7 @@ Related: [SENSITIVE_INTELLIGENCE_AUDIT.md](SENSITIVE_INTELLIGENCE_AUDIT.md) · [
 |---|---|---|---|
 | `tests/test_sensitive_intelligence.py` | Rule-engine detectors + tracker + engine basics (SI-R8 migrated) | ~10 | Unit / light integration |
 | `tests/test_sensitive_legacy_cleanup.py` | SI-R8 production path isolation / removed legacy modules | ~7 | Unit / structural |
+| `tests/test_sensitive_rc1_integration.py` | SI RC1 integrated E2E synthetic corpus | ~31 | Integration / regression |
 | `tests/test_sensitive_rule_engine.py` | Catalog validators, rules, JS intel, categories | 10 | Unit |
 | `tests/test_sensitive_candidate_validation.py` | Candidate spine confirmation boundary | 9 | Unit / regression |
 | `tests/test_sensitive_context_value_analysis.py` | Placeholders, runtime, context kinds | ~45 (parametrized) | Unit / regression |
